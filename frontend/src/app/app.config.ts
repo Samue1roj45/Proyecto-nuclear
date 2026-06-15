@@ -21,7 +21,7 @@ const authInterceptor: HttpInterceptorFn = (req, next) => {
     catchError((err) => {
       if (err.status === 401) {
         auth.logout();
-      } else if (err.status === 403) {
+      } else if (err.status === 403 && !req.url.includes('/notifications')) {
         toast.error(err.error?.message || 'No tienes permiso para esta acción');
       }
       return throwError(() => err);

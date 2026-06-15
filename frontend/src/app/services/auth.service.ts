@@ -16,7 +16,10 @@ export class AuthService {
   ) {}
 
   login(email: string, password: string) {
-    return this.http.post<AuthUser>(`${environment.apiUrl}/auth/login`, { email, password }).pipe(
+    return this.http.post<AuthUser>(`${environment.apiUrl}/auth/login`, {
+      email: email.trim().toLowerCase(),
+      password: password.trim(),
+    }).pipe(
       tap((user) => {
         localStorage.setItem(this.storageKey, JSON.stringify(user));
         this.currentUser.set(user);

@@ -6,7 +6,12 @@ import {
   AdminStats,
   AppNotification,
   AttemptDetail,
+  AttemptAvailability,
+  AttemptResult,
+  AttemptResultRequest,
   AttemptSummary,
+  AiCaseDraftResponse,
+  AiCaseGenerateRequest,
   CaseAdmin,
   CaseDetail,
   CaseFormRequest,
@@ -15,6 +20,7 @@ import {
   LeaderboardEntry,
   StudentGroup,
   ReportsSummary,
+  QuestionFormRequest,
   ResetRequestSummary,
   StudentDashboard,
   UserDetail,
@@ -103,6 +109,37 @@ export class ApiService {
       params,
       responseType: 'text',
     });
+  }
+
+  // ===== Unity WebGL results =====
+  startAttemptResult(req: AttemptResultRequest) {
+    return this.http.post<AttemptResult>(`${environment.apiUrl}/results/start`, req);
+  }
+
+  saveAttemptResult(req: AttemptResultRequest) {
+    return this.http.post<AttemptResult>(`${environment.apiUrl}/results`, req);
+  }
+
+  getAttemptResults() {
+    return this.http.get<AttemptResult[]>(`${environment.apiUrl}/results`, {
+      headers: this.headers(),
+    });
+  }
+
+  getStudentAttemptResults(studentId: number) {
+    return this.http.get<AttemptResult[]>(`${environment.apiUrl}/results/student/${studentId}`, {
+      headers: this.headers(),
+    });
+  }
+
+  getCaseAttemptResults(caseId: number) {
+    return this.http.get<AttemptResult[]>(`${environment.apiUrl}/results/case/${caseId}`, {
+      headers: this.headers(),
+    });
+  }
+
+  getAttemptAvailability(studentId: number, caseId: number) {
+    return this.http.get<AttemptAvailability>(`${environment.apiUrl}/results/attempts/${studentId}/${caseId}`);
   }
 
   // ===== Users (admin) =====
@@ -307,6 +344,18 @@ export class ApiService {
 
   deleteCase(id: number) {
     return this.http.delete<{ message: string }>(`${environment.apiUrl}/admin/cases/${id}`, {
+      headers: this.headers(),
+    });
+  }
+
+  generateCaseWithPsicoIa(req: AiCaseGenerateRequest) {
+    return this.http.post<AiCaseDraftResponse>(`${environment.apiUrl}/admin/ai/cases/generate`, req, {
+      headers: this.headers(),
+    });
+  }
+
+  addCaseQuestion(caseId: number, req: QuestionFormRequest) {
+    return this.http.post<{ message: string }>(`${environment.apiUrl}/admin/cases/${caseId}/questions`, req, {
       headers: this.headers(),
     });
   }

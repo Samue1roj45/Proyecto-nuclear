@@ -205,6 +205,46 @@ export interface AttemptDetail {
   items: AttemptItem[];
 }
 
+export interface AttemptResult {
+  id: number;
+  studentId: number;
+  studentName: string;
+  caseId: number;
+  caseTitle: string;
+  attemptNumber: number;
+  clinicalScore: number;
+  ethicalScore: number;
+  normativeScore: number;
+  totalScore: number;
+  status: 'IN_PROGRESS' | 'APPROVED' | 'FAILED';
+  usedAttempts: number;
+  remainingAttempts: number;
+  createdAt: string;
+}
+
+export interface AttemptResultRequest {
+  studentId: number;
+  studentName?: string;
+  caseId: number;
+  caseTitle: string;
+  attemptNumber?: number;
+  clinicalScore: number;
+  ethicalScore: number;
+  normativeScore: number;
+  totalScore: number;
+  usedAttempts?: number;
+  remainingAttempts?: number;
+}
+
+export interface AttemptAvailability {
+  studentId: number;
+  caseId: number;
+  usedAttempts: number;
+  remainingAttempts: number;
+  maxAttempts: number;
+  canPlay: boolean;
+}
+
 export interface CreateUserRequest {
   fullName: string;
   email: string;
@@ -239,6 +279,37 @@ export interface CaseFormRequest {
   estimatedMinutes: number;
   complexityStars: number;
   competencies: string[];
+}
+
+export interface QuestionFormRequest {
+  text: string;
+  sceneImageUrl?: string;
+  options: QuestionOptionFormRequest[];
+}
+
+export interface QuestionOptionFormRequest {
+  text: string;
+  correct: boolean;
+  category: 'CLINICAL' | 'ETHICAL' | 'NORMATIVE';
+}
+
+export interface AiCaseGenerateRequest {
+  prompt: string;
+}
+
+export interface AiCaseDraftResponse {
+  assistantName: string;
+  related: boolean;
+  refusalMessage: string;
+  title: string;
+  description: string;
+  category: string;
+  level: string;
+  contextQuote: string;
+  estimatedMinutes: number;
+  complexityStars: number;
+  competencies: string[];
+  questions: QuestionFormRequest[];
 }
 
 export interface GroupMember {

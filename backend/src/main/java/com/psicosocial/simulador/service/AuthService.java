@@ -62,7 +62,7 @@ public class AuthService {
                 .password(passwordEncoder.encode(request.getPassword()))
                 .role(UserRole.STUDENT)
                 .enabled(true)
-                .maxAttempts(3)
+                .maxAttempts(2)
                 .authProvider(AuthProvider.LOCAL)
                 .build();
         userRepository.save(user);
@@ -169,7 +169,7 @@ public class AuthService {
                 .role(UserRole.STUDENT)
                 .avatarUrl(resolveOAuthAvatar(profile.avatarUrl()))
                 .enabled(true)
-                .maxAttempts(3)
+                .maxAttempts(2)
                 .authProvider(provider)
                 .providerId(profile.providerId())
                 .build();

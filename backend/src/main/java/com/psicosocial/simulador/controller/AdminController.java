@@ -4,6 +4,7 @@ import com.psicosocial.simulador.dto.*;
 import com.psicosocial.simulador.service.AdminService;
 import com.psicosocial.simulador.service.CaseAdminService;
 import com.psicosocial.simulador.service.GroupService;
+import com.psicosocial.simulador.service.PsicoIaService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -22,6 +23,7 @@ public class AdminController {
     private final AdminService adminService;
     private final CaseAdminService caseAdminService;
     private final GroupService groupService;
+    private final PsicoIaService psicoIaService;
 
     @GetMapping("/stats")
     public ResponseEntity<AdminStatsDto> stats() {
@@ -79,6 +81,11 @@ public class AdminController {
     @DeleteMapping("/questions/{id}")
     public ResponseEntity<MessageResponse> deleteQuestion(@PathVariable Long id) {
         return ResponseEntity.ok(caseAdminService.deleteQuestion(id));
+    }
+
+    @PostMapping("/ai/cases/generate")
+    public ResponseEntity<AiCaseDraftResponse> generateCaseWithPsicoIa(@RequestBody AiCaseGenerateRequest req) {
+        return ResponseEntity.ok(psicoIaService.generateCase(req));
     }
 
     // ===== Grupos de estudiantes =====

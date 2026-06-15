@@ -43,7 +43,7 @@ public class DataSeeder implements CommandLineRunner {
                 .email("estudiante@simulador.com")
                 .password(passwordEncoder.encode("estudiante123"))
                 .role(UserRole.STUDENT)
-                .maxAttempts(3)
+                .maxAttempts(2)
                 .build());
 
         CaseStudy case1 = CaseStudy.builder()
@@ -108,50 +108,6 @@ public class DataSeeder implements CommandLineRunner {
         case1.setQuestions(List.of(q1, q2, q3));
         caseStudyRepository.save(case1);
 
-        Attempt attempt1 = Attempt.builder()
-                .user(student)
-                .caseStudy(case1)
-                .attemptNumber(1)
-                .status(AttemptStatus.FAILED)
-                .totalScore(16.67)
-                .clinicalScore(33.33)
-                .ethicalScore(0)
-                .normativeScore(16.67)
-                .currentQuestionIndex(3)
-                .startedAt(LocalDateTime.of(2026, 5, 27, 17, 59))
-                .completedAt(LocalDateTime.of(2026, 5, 27, 17, 59))
-                .build();
-
-        Attempt attempt2 = Attempt.builder()
-                .user(student)
-                .caseStudy(case1)
-                .attemptNumber(2)
-                .status(AttemptStatus.FAILED)
-                .totalScore(50.0)
-                .clinicalScore(50.0)
-                .ethicalScore(70.0)
-                .normativeScore(30.0)
-                .currentQuestionIndex(3)
-                .startedAt(LocalDateTime.of(2026, 5, 27, 20, 20))
-                .completedAt(LocalDateTime.of(2026, 5, 27, 20, 20))
-                .build();
-
-        Attempt attempt3 = Attempt.builder()
-                .user(student)
-                .caseStudy(case1)
-                .attemptNumber(3)
-                .status(AttemptStatus.BLOCKED)
-                .totalScore(33.33)
-                .clinicalScore(33.33)
-                .ethicalScore(33.33)
-                .normativeScore(33.33)
-                .currentQuestionIndex(3)
-                .startedAt(LocalDateTime.of(2026, 5, 28, 10, 0))
-                .completedAt(LocalDateTime.of(2026, 5, 28, 10, 30))
-                .build();
-
-        attemptRepository.saveAll(List.of(attempt1, attempt2, attempt3));
-
         seedExtraData(admin, student, case1);
     }
 
@@ -173,7 +129,7 @@ public class DataSeeder implements CommandLineRunner {
                     .email(s[1])
                     .password(passwordEncoder.encode("estudiante123"))
                     .role(UserRole.STUDENT)
-                    .maxAttempts(3)
+                    .maxAttempts(2)
                     .enabled(enabled)
                     .build());
 

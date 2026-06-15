@@ -15,5 +15,5 @@ public class CreateUserRequest {
     private String password;
     private UserRole role = UserRole.STUDENT;
     private String avatarUrl;
-    private Integer maxAttempts = 3;
+    private Integer maxAttempts = 2;
 }

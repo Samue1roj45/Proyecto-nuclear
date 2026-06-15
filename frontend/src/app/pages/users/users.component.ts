@@ -56,7 +56,7 @@ export class UsersComponent implements OnInit {
   }
 
   emptyForm(): CreateUserRequest {
-    return { fullName: '', email: '', password: '', role: 'STUDENT', maxAttempts: 3 };
+    return { fullName: '', email: '', password: '', role: 'STUDENT', maxAttempts: 2 };
   }
 
   load(): void {

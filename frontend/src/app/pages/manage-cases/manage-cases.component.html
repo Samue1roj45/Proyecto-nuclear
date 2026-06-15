@@ -16,6 +16,60 @@
            class="w-full bg-surface-container-low border border-outline-variant rounded-lg pl-10 pr-4 py-2 text-sm focus:ring-2 focus:ring-primary/30 outline-none" />
   </div>
 
+  <section class="psico-ia-panel rounded-2xl p-5">
+    <div class="flex flex-col lg:flex-row gap-5">
+      <div class="flex-1">
+        <div class="flex items-center gap-3 mb-3">
+          <span class="material-symbols-outlined psico-ia-icon">psychology</span>
+          <div>
+            <p class="text-xs uppercase tracking-[0.25em] text-primary font-bold">Psico IA</p>
+            <h3 class="text-xl font-manrope font-semibold text-on-surface">Generacion asistida de casos</h3>
+          </div>
+        </div>
+        <p class="text-sm text-on-surface-variant leading-relaxed">
+          Describe el caso que necesitas para psicologia. Psico IA generara un borrador editable con competencias,
+          preguntas, opciones y respuestas correctas. Si el tema no corresponde a casos psicologicos, lo rechazara.
+        </p>
+      </div>
+
+      <div class="flex-[1.35] space-y-3">
+        <textarea
+          [(ngModel)]="aiPrompt"
+          name="aiPrompt"
+          rows="4"
+          placeholder="Ej: Crea un caso de psicologia social sobre acoso laboral, crisis emocional, rutas de atencion y toma de decisiones eticas..."
+          class="psico-ia-textarea w-full rounded-xl px-4 py-3 text-sm outline-none resize-none"
+        ></textarea>
+
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+          <button
+            type="button"
+            (click)="generateWithPsicoIa()"
+            [disabled]="aiLoading"
+            class="psico-ia-button px-5 py-2.5 rounded-xl text-sm font-semibold transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            {{ aiLoading ? 'Generando con Psico IA...' : 'Generar caso con Psico IA' }}
+          </button>
+          <span class="text-xs text-on-surface-variant">
+            El profesor puede revisar y editar todo antes de guardar.
+          </span>
+        </div>
+
+        <ng-container *ngIf="aiDraft as draft">
+          <div *ngIf="draft.related; else psicoIaRefused" class="psico-ia-preview rounded-xl p-3 text-sm">
+            <strong class="text-on-surface">{{ draft.title }}</strong>
+            <span class="text-on-surface-variant"> - {{ aiQuestions.length }} preguntas listas para guardar.</span>
+          </div>
+          <ng-template #psicoIaRefused>
+            <div class="psico-ia-refused rounded-xl p-3 text-sm">
+              {{ draft.refusalMessage || 'Psico IA solo genera casos de psicologia.' }}
+            </div>
+          </ng-template>
+        </ng-container>
+      </div>
+    </div>
+  </section>
+
   <!-- Cases grid -->
   <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5" *ngIf="!loading">
     <article *ngFor="let c of cases" class="glass-hover bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden flex flex-col transition-all text-center">
@@ -141,6 +195,26 @@
             </button>
           </span>
         </div>
+      </div>
+
+      <div *ngIf="aiQuestions.length > 0" class="ai-question-preview rounded-xl p-4">
+        <div class="flex items-center justify-between gap-3 mb-3">
+          <div>
+            <label class="block text-sm font-semibold text-on-surface">Preguntas generadas por Psico IA</label>
+            <p class="text-xs text-on-surface-variant">Se guardaran automaticamente al crear el caso.</p>
+          </div>
+          <span class="neon-badge-cyan px-3 py-1 text-xs font-semibold">{{ aiQuestions.length }} preguntas</span>
+        </div>
+
+        <article *ngFor="let question of aiQuestions; let i = index" class="ai-question-card rounded-lg p-3 mb-2 last:mb-0">
+          <p class="text-sm font-semibold text-on-surface">{{ i + 1 }}. {{ question.text }}</p>
+          <div class="mt-2 grid gap-1">
+            <span *ngFor="let option of question.options" class="text-xs text-on-surface-variant">
+              <strong [class.text-primary]="option.correct">{{ option.correct ? 'Correcta:' : 'Opcion:' }}</strong>
+              {{ option.text }}
+            </span>
+          </div>
+        </article>
       </div>
 
       <div class="flex justify-end gap-3 pt-2">

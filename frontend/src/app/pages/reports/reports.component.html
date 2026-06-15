@@ -1,19 +1,19 @@
 <div class="max-w-[1280px] mx-auto p-gutter space-y-stack-lg" *ngIf="!loading && reports">
-
   <div class="flex justify-between items-end">
     <div>
-      <h2 class="text-3xl font-manrope font-semibold neon-heading neon-blue">{{ isAdmin ? 'Reportes de Estudiantes' : 'Mis Reportes' }}</h2>
+      <h2 class="text-3xl font-manrope font-semibold neon-heading neon-blue">
+        {{ isAdmin ? 'Reportes de Estudiantes' : 'Mis Reportes' }}
+      </h2>
       <p class="text-on-surface-variant mt-2">
-        {{ isAdmin ? 'Gestión, seguimiento y análisis de los intentos académicos de los estudiantes.' : 'Consulta el desempeño y la retroalimentación de tus propios intentos.' }}
+        {{ isAdmin ? 'Gestión, seguimiento y análisis de los intentos académicos de los estudiantes.' : 'Consulta tu desempeño y la retroalimentación de tus intentos.' }}
       </p>
     </div>
     <button *ngIf="isAdmin" (click)="exportAll()" class="neon-btn bg-primary text-on-primary px-6 py-2.5 rounded-lg flex items-center gap-2 text-sm font-medium hover:opacity-90 transition-opacity">
       <span class="material-symbols-outlined text-xl">download</span>
-      Exportar Todo
+      Exportar todo
     </button>
   </div>
 
-  <!-- Filters -->
   <div class="flex flex-wrap gap-3 items-center">
     <div class="relative flex-1 min-w-[200px]" *ngIf="isAdmin">
       <span class="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant material-symbols-outlined text-xl">search</span>
@@ -24,15 +24,71 @@
     <app-glass-select [(ngModel)]="sortBy" (ngModelChange)="load()" [options]="sortOptions" [compact]="true" />
   </div>
 
-  <div class="grid grid-cols-12 gap-gutter">
+  <div class="glass-card rounded-xl p-6 shadow-sm overflow-hidden" *ngIf="completedUnityResults.length > 0">
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-5">
+      <div>
+        <h3 class="text-2xl font-manrope font-semibold neon-cyan">Resultados Unity WebGL</h3>
+        <p class="text-sm text-on-surface-variant mt-1">Intentos guardados desde el simulador 3D.</p>
+      </div>
+      <span class="text-xs px-3 py-1 bg-surface-container-high rounded-full text-on-surface-variant">
+        {{ completedUnityResults.length }} registro{{ completedUnityResults.length === 1 ? '' : 's' }}
+      </span>
+    </div>
 
-    <!-- Main table -->
+    <div class="overflow-x-auto">
+      <table class="w-full text-left">
+        <thead>
+          <tr class="border-b border-outline-variant text-xs uppercase tracking-wider text-on-surface-variant">
+            <th class="pb-4 px-2">Estudiante</th>
+            <th class="pb-4 px-2">Caso</th>
+            <th class="pb-4 px-2 text-center">Intento</th>
+            <th class="pb-4 px-2 text-center">Clínico</th>
+            <th class="pb-4 px-2 text-center">Ético</th>
+            <th class="pb-4 px-2 text-center">Normativo</th>
+            <th class="pb-4 px-2 text-center">Total</th>
+            <th class="pb-4 px-2 text-center">Estado</th>
+            <th class="pb-4 px-2 text-center">Restantes</th>
+            <th class="pb-4 px-2">Fecha</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-outline-variant">
+          <tr *ngFor="let result of completedUnityResults" class="glass-hover-row">
+            <td class="py-4 px-2 text-sm font-bold">{{ result.studentName }}</td>
+            <td class="py-4 px-2 text-sm max-w-[220px] truncate">{{ result.caseTitle }}</td>
+            <td class="py-4 px-2 text-center text-sm">{{ result.attemptNumber }}</td>
+            <td class="py-4 px-2 text-center text-sm">{{ result.clinicalScore }}</td>
+            <td class="py-4 px-2 text-center text-sm">{{ result.ethicalScore }}</td>
+            <td class="py-4 px-2 text-center text-sm">{{ result.normativeScore }}</td>
+            <td class="py-4 px-2 text-center">
+              <span class="text-sm font-bold" [class.score-passed]="result.status === 'APPROVED'" [class.score-failed]="result.status !== 'APPROVED'">
+                {{ result.totalScore }}%
+              </span>
+            </td>
+            <td class="py-4 px-2 text-center">
+              <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                    [class.status-badge-passed]="result.status === 'APPROVED'"
+                    [class.status-badge-failed]="result.status !== 'APPROVED'">
+                {{ unityStatusLabel(result.status) }}
+              </span>
+            </td>
+            <td class="py-4 px-2 text-center text-sm">{{ result.remainingAttempts }}</td>
+            <td class="py-4 px-2 text-xs text-on-surface-variant">{{ result.createdAt | date:'short' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-12 gap-gutter">
     <div class="col-span-12 lg:col-span-8 space-y-gutter">
       <div class="glass-card rounded-xl p-6 shadow-sm overflow-hidden">
         <div class="flex justify-between items-center mb-6">
-          <h3 class="text-2xl font-manrope font-semibold neon-cyan">Intentos Recientes</h3>
+          <div>
+            <h3 class="text-2xl font-manrope font-semibold neon-cyan">Intentos recientes</h3>
+            <p class="text-xs text-on-surface-variant mt-1">Incluye intentos del simulador web y resultados de Unity WebGL.</p>
+          </div>
           <span class="text-xs px-3 py-1 bg-surface-container-high rounded-full text-on-surface-variant">
-            Mostrando {{ reports.attempts.length }} de {{ reports.attempts.length }}
+            Mostrando {{ recentRows.length }} de {{ recentRows.length }}
           </span>
         </div>
 
@@ -42,6 +98,7 @@
               <tr class="border-b border-outline-variant text-xs uppercase tracking-wider text-on-surface-variant">
                 <th class="pb-4 px-2">Estudiante</th>
                 <th class="pb-4 px-2">Caso</th>
+                <th class="pb-4 px-2 text-center">Origen</th>
                 <th class="pb-4 px-2 text-center">Intento</th>
                 <th class="pb-4 px-2">Fecha</th>
                 <th class="pb-4 px-2">Puntaje</th>
@@ -51,10 +108,11 @@
             </thead>
             <tbody class="divide-y divide-outline-variant">
               <tr
-                *ngFor="let attempt of reports.attempts; let i = index"
-                (click)="selectAttempt(attempt)"
-                class="group glass-hover-row cursor-pointer"
-                [ngClass]="{'row-selected': selectedAttempt?.id === attempt.id}"
+                *ngFor="let attempt of recentRows"
+                (click)="selectRecent(attempt)"
+                class="group glass-hover-row"
+                [class.cursor-pointer]="attempt.source === 'WEB'"
+                [ngClass]="{'row-selected': selectedAttempt?.id === attempt.webAttempt?.id}"
               >
                 <td class="py-4 px-2">
                   <div class="flex items-center gap-3">
@@ -65,31 +123,47 @@
                 <td class="py-4 px-2">
                   <span class="text-sm truncate block max-w-[150px]">{{ attempt.caseTitle }}</span>
                 </td>
+                <td class="py-4 px-2 text-center">
+                  <span class="inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-semibold"
+                        [class.neon-badge-cyan]="attempt.source === 'UNITY'"
+                        [class.bg-surface-container-highest]="attempt.source === 'WEB'">
+                    {{ attempt.source === 'UNITY' ? 'Unity 3D' : 'Web' }}
+                  </span>
+                </td>
                 <td class="py-4 px-2 text-center text-on-surface-variant">{{ attempt.attemptNumber }}</td>
-                <td class="py-4 px-2 text-xs text-on-surface-variant">{{ attempt.date }}</td>
+                <td class="py-4 px-2 text-xs text-on-surface-variant">{{ attempt.dateLabel }}</td>
                 <td class="py-4 px-2">
-                  <span class="text-sm font-bold" [class.score-failed]="attempt.status !== 'PASSED'" [class.score-passed]="attempt.status === 'PASSED'">
+                  <span class="text-sm font-bold" [class.score-failed]="!isPassed(attempt.status)" [class.score-passed]="isPassed(attempt.status)">
                     {{ attempt.totalScore }}%
                   </span>
                 </td>
                 <td class="py-4 px-2 text-center">
                   <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                        [class.status-badge-passed]="attempt.status === 'PASSED'"
-                        [class.status-badge-failed]="attempt.status !== 'PASSED'">
-                    {{ attempt.status }}
+                        [class.status-badge-passed]="isPassed(attempt.status)"
+                        [class.status-badge-failed]="!isPassed(attempt.status)">
+                    {{ recentStatusLabel(attempt.status) }}
                   </span>
                 </td>
                 <td class="py-4 px-2 text-right">
                   <button
-                    (click)="selectAttempt(attempt); $event.stopPropagation()"
+                    *ngIf="attempt.source === 'WEB'; else unitySaved"
+                    (click)="selectRecent(attempt); $event.stopPropagation()"
                     class="px-4 py-1.5 rounded-lg text-xs transition-all"
-                    [class.bg-primary]="selectedAttempt?.id === attempt.id"
-                    [class.text-white]="selectedAttempt?.id === attempt.id"
-                    [class.bg-surface-container-highest]="selectedAttempt?.id !== attempt.id"
-                    [class.text-on-surface-variant]="selectedAttempt?.id !== attempt.id"
+                    [class.bg-primary]="selectedAttempt?.id === attempt.webAttempt?.id"
+                    [class.text-white]="selectedAttempt?.id === attempt.webAttempt?.id"
+                    [class.bg-surface-container-highest]="selectedAttempt?.id !== attempt.webAttempt?.id"
+                    [class.text-on-surface-variant]="selectedAttempt?.id !== attempt.webAttempt?.id"
                   >
                     Detalle
                   </button>
+                  <ng-template #unitySaved>
+                    <span class="text-xs text-on-surface-variant">Guardado</span>
+                  </ng-template>
+                </td>
+              </tr>
+              <tr *ngIf="recentRows.length === 0">
+                <td colspan="8" class="py-8 text-center text-sm text-on-surface-variant">
+                  Aún no hay intentos guardados.
                 </td>
               </tr>
             </tbody>
@@ -97,17 +171,16 @@
         </div>
       </div>
 
-      <!-- Detail -->
       <div class="glass-card attempt-detail rounded-xl p-8 shadow-md" *ngIf="selectedAttempt">
         <div class="flex items-start justify-between mb-8">
           <div>
-            <h3 class="text-2xl font-manrope font-semibold text-primary">Detalle del Intento</h3>
+            <h3 class="text-2xl font-manrope font-semibold text-primary">Detalle del intento</h3>
             <p class="text-sm font-bold text-on-surface-variant mt-1">
               {{ selectedAttempt.studentName }} - {{ selectedAttempt.caseTitle }}
             </p>
           </div>
           <div class="text-right">
-            <span class="block text-xs text-on-surface-variant">Puntaje Total</span>
+            <span class="block text-xs text-on-surface-variant">Puntaje total</span>
             <span class="attempt-score-total text-5xl font-manrope font-bold">{{ selectedAttempt.totalScore }}%</span>
           </div>
         </div>
@@ -123,7 +196,7 @@
               <div class="score-value absolute inset-0 flex items-center justify-center text-sm">{{ selectedAttempt.clinicalScore }}%</div>
             </div>
             <span class="score-label text-xs uppercase font-bold">Clínico</span>
-            <p class="text-xs text-on-surface-variant mt-1 px-2">Evaluación del juicio clínico en intervención inmediata.</p>
+            <p class="text-xs text-on-surface-variant mt-1 px-2">Juicio clínico en la intervención inmediata.</p>
           </div>
 
           <div class="score-glass-card score-glass-ethical rounded-xl p-4 flex flex-col items-center text-center">
@@ -136,7 +209,7 @@
               <div class="score-value absolute inset-0 flex items-center justify-center text-sm">{{ selectedAttempt.ethicalScore }}%</div>
             </div>
             <span class="score-label text-xs uppercase font-bold">Ético</span>
-            <p class="text-xs text-on-surface-variant mt-1 px-2">Consideración de derechos y confidencialidad.</p>
+            <p class="text-xs text-on-surface-variant mt-1 px-2">Derechos, cuidado, confidencialidad y no revictimización.</p>
           </div>
 
           <div class="score-glass-card score-glass-normative rounded-xl p-4 flex flex-col items-center text-center">
@@ -149,82 +222,42 @@
               <div class="score-value absolute inset-0 flex items-center justify-center text-sm">{{ selectedAttempt.normativeScore }}%</div>
             </div>
             <span class="score-label text-xs uppercase font-bold">Normativo</span>
-            <p class="text-xs text-on-surface-variant mt-1 px-2">Activación correcta de rutas legales y protocolos.</p>
-          </div>
-        </div>
-
-        <div class="mt-8 pt-6 border-t border-outline-variant" *ngIf="detail && detail.items.length > 0">
-          <h4 class="font-manrope font-semibold text-sm uppercase text-on-surface-variant mb-3">Detalle por ítem</h4>
-          <div class="space-y-2">
-            <div *ngFor="let item of detail.items; let i = index"
-                 class="attempt-item flex items-start gap-3 p-3 rounded-lg"
-                 [class.attempt-item-correct]="item.correct"
-                 [class.attempt-item-incorrect]="!item.correct">
-              <span class="item-icon material-symbols-outlined mt-0.5">
-                {{ item.correct ? 'check_circle' : 'cancel' }}
-              </span>
-              <div class="flex-1 min-w-0">
-                <p class="text-sm font-medium text-on-surface">{{ i + 1 }}. {{ item.questionText }}</p>
-                <p class="text-xs text-on-surface-variant mt-0.5">Respuesta: {{ item.selectedAnswer }}</p>
-              </div>
-              <span class="item-category px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase">
-                {{ item.category }}
-              </span>
-            </div>
+            <p class="text-xs text-on-surface-variant mt-1 px-2">Activación de rutas legales y protocolos.</p>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Sidebar -->
     <div class="col-span-12 lg:col-span-4 space-y-gutter">
       <div class="neon-panel-hero glass-hover rounded-xl p-6 overflow-hidden relative group">
         <div class="relative z-10">
           <span class="material-symbols-outlined text-3xl neon-icon-cyan">trending_up</span>
-          <h4 class="text-sm mt-4 neon-blue">Tasa de Aprobación</h4>
-          <div class="flex items-baseline gap-2 mt-1">
-            <p class="text-5xl font-manrope neon-stat-cyan">{{ reports.approvalRate }}%</p>
-            <span *ngIf="reports.approvalChange !== 0" class="text-xs neon-badge-gold px-2 py-0.5">{{ reports.approvalChange > 0 ? '+' : '' }}{{ reports.approvalChange }}%</span>
-          </div>
-          <p class="text-xs mt-4 text-on-surface-variant">Promedio general de este periodo académico.</p>
-        </div>
-        <div class="absolute -bottom-6 -right-6 opacity-10 group-hover:scale-110 transition-transform duration-500">
-          <span class="material-symbols-outlined text-[140px]">school</span>
+          <h4 class="text-sm mt-4 neon-blue">Tasa de aprobación</h4>
+          <p class="text-5xl font-manrope neon-stat-cyan mt-1">{{ combinedApprovalRate }}%</p>
+          <p class="text-xs mt-4 text-on-surface-variant">Calculada con intentos web y resultados Unity.</p>
         </div>
       </div>
 
       <div class="glass-card rounded-xl p-6 shadow-sm">
-        <h4 class="text-sm uppercase tracking-wide text-on-surface-variant mb-4 font-semibold">Resumen de Casos</h4>
+        <h4 class="text-sm uppercase tracking-wide text-on-surface-variant mb-4 font-semibold">Resumen de casos</h4>
         <div class="space-y-4">
           <div class="flex justify-between items-center">
-            <span class="text-sm">Casos Intentados</span>
-            <span class="font-bold">{{ reports.casesAttempted }}</span>
+            <span class="text-sm">Casos intentados</span>
+            <span class="font-bold">{{ combinedCasesAttempted }}</span>
           </div>
           <div class="h-0.5 bg-surface-container-high w-full"></div>
           <div class="flex justify-between items-center">
-            <span class="text-sm">Promedio Ético</span>
-            <span class="font-bold neon-blue">{{ reports.avgEthical }}%</span>
+            <span class="text-sm">Promedio ético</span>
+            <span class="font-bold neon-blue">{{ combinedAvgEthical }}%</span>
           </div>
           <div class="flex justify-between items-center">
-            <span class="text-sm">Promedio Clínico</span>
-            <span class="font-bold neon-cyan">{{ reports.avgClinical }}%</span>
+            <span class="text-sm">Promedio clínico</span>
+            <span class="font-bold neon-cyan">{{ combinedAvgClinical }}%</span>
           </div>
           <div class="flex justify-between items-center">
-            <span class="text-sm">Promedio Normativo</span>
-            <span class="font-bold neon-coral">{{ reports.avgNormative }}%</span>
+            <span class="text-sm">Promedio normativo</span>
+            <span class="font-bold neon-coral">{{ combinedAvgNormative }}%</span>
           </div>
-        </div>
-      </div>
-
-      <div class="rounded-xl overflow-hidden shadow-sm h-48 relative border border-outline-variant">
-        <img
-          src="https://lh3.googleusercontent.com/aida-public/AB6AXuAdMtugouuNQ6LQMymRf_0DD6xMRPQ7HE8WvPNCZOpbeys2PFGxHA4M3Ye0ZOUsEx3IyHI4xYS78cUQCPkdLVMXO8BLic7XZMDuR_ur_0AfmrwrH3XsMaKhxKGHmrPvjYMsrmJZ5rsQoh-WxUD_eG_DJa0gTqdnsQz142dJrMO9ikhIvFxpcPbp9YCFqFmhFWWR554vuwtgPVtYZMGSXmITWS4lrfujMcQMQUYxL07zUzUlzFniskYs-f1sn1OBkAmSAiPo5j7CnZA"
-          class="w-full h-full object-cover grayscale-[0.2] hover:grayscale-0 transition-all duration-700"
-          alt="Consultorio"
-        />
-        <div class="absolute inset-0 bg-gradient-to-t from-on-tertiary-fixed/80 to-transparent flex flex-col justify-end p-4">
-          <p class="text-on-primary text-xs font-bold uppercase tracking-widest">Enfoque Académico</p>
-          <p class="text-on-primary/80 text-xs">Formando profesionales con rigor ético.</p>
         </div>
       </div>
     </div>

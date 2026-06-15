@@ -25,6 +25,7 @@ export class DashboardComponent implements OnInit {
   dashboard: StudentDashboard | null = null;
   loading = true;
   message = '';
+  errorMessage = '';
 
   ngOnInit(): void {
     if (this.isAdmin) {
@@ -38,12 +39,17 @@ export class DashboardComponent implements OnInit {
 
   load(search?: string): void {
     this.loading = true;
+    this.errorMessage = '';
     this.api.getDashboard(search).subscribe({
       next: (data) => {
         this.dashboard = data;
         this.loading = false;
       },
-      error: () => (this.loading = false),
+      error: (err) => {
+        this.loading = false;
+        this.dashboard = null;
+        this.errorMessage = err.error?.message || 'No se pudo cargar el panel. Puedes entrar al simulador desde el botón inferior.';
+      },
     });
   }
 
@@ -60,6 +66,10 @@ export class DashboardComponent implements OnInit {
 
   openCase(caseItem: CaseCard): void {
     this.router.navigate(['/cases', caseItem.id]);
+  }
+
+  openUnityGame(): void {
+    this.router.navigate(['/student/game']);
   }
 
   statusLabel(status: string): string {

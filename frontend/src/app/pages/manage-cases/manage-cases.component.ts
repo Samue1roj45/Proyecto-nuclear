@@ -2,9 +2,10 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { forkJoin, map, of, switchMap } from 'rxjs';
 import { ApiService } from '../../services/api.service';
 import { ToastService } from '../../services/toast.service';
-import { CaseAdmin, CaseFormRequest } from '../../models';
+import { AiCaseDraftResponse, CaseAdmin, CaseFormRequest, QuestionFormRequest } from '../../models';
 import { GlassSelectComponent } from '../../components/glass-select/glass-select.component';
 
 @Component({
@@ -28,6 +29,10 @@ export class ManageCasesComponent implements OnInit {
   editingId: number | null = null;
   form: CaseFormRequest = this.emptyForm();
   competencyInput = '';
+  aiPrompt = '';
+  aiLoading = false;
+  aiDraft: AiCaseDraftResponse | null = null;
+  aiQuestions: QuestionFormRequest[] = [];
 
   readonly levelOptions = [
     { value: 'Nivel Básico', label: 'Nivel Básico' },
@@ -74,6 +79,8 @@ export class ManageCasesComponent implements OnInit {
     this.editingId = null;
     this.form = this.emptyForm();
     this.competencyInput = '';
+    this.aiDraft = null;
+    this.aiQuestions = [];
     this.showModal = true;
   }
 
@@ -90,6 +97,58 @@ export class ManageCasesComponent implements OnInit {
       complexityStars: c.complexityStars,
       competencies: [...(c.competencies || [])],
     };
+    this.competencyInput = '';
+    this.aiDraft = null;
+    this.aiQuestions = [];
+    this.showModal = true;
+  }
+
+  generateWithPsicoIa(): void {
+    const prompt = this.aiPrompt.trim();
+
+    if (prompt.length < 20) {
+      this.toast.error('Describe con mas detalle el caso que quieres crear.');
+      return;
+    }
+
+    this.aiLoading = true;
+    this.aiDraft = null;
+
+    this.api.generateCaseWithPsicoIa({ prompt }).subscribe({
+      next: (draft) => {
+        this.aiLoading = false;
+        this.aiDraft = draft;
+
+        if (!draft.related) {
+          this.aiQuestions = [];
+          this.toast.error(draft.refusalMessage || 'Psico IA solo genera casos de psicologia.');
+          return;
+        }
+
+        this.applyAiDraft(draft);
+        this.toast.success('Psico IA genero una propuesta editable.');
+      },
+      error: (err) => {
+        this.aiLoading = false;
+        this.toast.error(err.error?.message || 'Psico IA no pudo generar el caso.');
+      },
+    });
+  }
+
+  applyAiDraft(draft: AiCaseDraftResponse): void {
+    this.editingId = null;
+    this.form = {
+      title: draft.title || '',
+      description: draft.description || '',
+      category: draft.category || 'Psicologia social',
+      level: draft.level || 'Nivel Intermedio',
+      imageUrl: '',
+      contextQuote: draft.contextQuote || '',
+      estimatedMinutes: draft.estimatedMinutes || 45,
+      complexityStars: draft.complexityStars || 3,
+      competencies: [...(draft.competencies || [])],
+    };
+    this.aiQuestions = draft.questions || [];
     this.competencyInput = '';
     this.showModal = true;
   }
@@ -118,10 +177,33 @@ export class ManageCasesComponent implements OnInit {
       ? this.api.updateCase(this.editingId, this.form)
       : this.api.createCase(this.form);
 
-    req$.subscribe({
+    const shouldCreateQuestions = !this.editingId && this.aiQuestions.length > 0;
+
+    req$
+      .pipe(
+        switchMap((savedCase) => {
+          if (!shouldCreateQuestions) {
+            return of(savedCase);
+          }
+
+          return forkJoin(this.aiQuestions.map((question) => this.api.addCaseQuestion(savedCase.id, question))).pipe(
+            map(() => savedCase)
+          );
+        })
+      )
+      .subscribe({
       next: () => {
-        this.toast.success(this.editingId ? 'Caso actualizado' : 'Caso creado');
+        this.toast.success(
+          this.editingId
+            ? 'Caso actualizado'
+            : shouldCreateQuestions
+              ? 'Caso creado con preguntas de Psico IA'
+              : 'Caso creado'
+        );
         this.showModal = false;
+        this.aiDraft = null;
+        this.aiQuestions = [];
+        this.aiPrompt = '';
         this.load();
       },
       error: (err) => this.toast.error(err.error?.message || 'Error al guardar'),

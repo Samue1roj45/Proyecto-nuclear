@@ -22,6 +22,10 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/case-simulator/case-simulator.component').then((m) => m.CaseSimulatorComponent),
       },
       {
+        path: 'student/game',
+        loadComponent: () => import('./pages/unity-game/unity-game.component').then((m) => m.UnityGameComponent),
+      },
+      {
         path: 'reports',
         loadComponent: () => import('./pages/reports/reports.component').then((m) => m.ReportsComponent),
       },

@@ -12,7 +12,7 @@
   <!-- Stats (propias del estudiante) -->
   <section *ngIf="!isAdmin" class="grid grid-cols-1 md:grid-cols-4 gap-gutter">
     <div class="neon-card-cyan glass-hover rounded-xl p-6 transition-all">
-      <p class="text-sm font-medium text-on-surface-variant mb-2 uppercase">Casos Disponibles</p>
+      <p class="text-sm font-medium text-on-surface-variant mb-2 uppercase">Caso asignado</p>
       <div class="flex items-end justify-between">
         <span class="text-5xl font-manrope neon-stat-cyan">{{ dashboard.stats.availableCases }}</span>
         <div class="p-2 rounded-lg">
@@ -54,70 +54,58 @@
     </div>
   </section>
 
-  <!-- Cases -->
-  <section class="space-y-gutter">
-    <div class="flex flex-col items-center gap-3 text-center">
-      <h3 class="text-2xl font-manrope font-semibold text-on-surface">Casos Disponibles</h3>
-      <span class="px-4 py-1 neon-badge-cyan text-xs font-semibold">
-        Actualizados recientemente
-      </span>
+  <section *ngIf="!isAdmin" class="neon-panel glass-hover rounded-xl p-8 max-w-3xl mx-auto text-center space-y-4">
+    <div class="mx-auto w-14 h-14 rounded-2xl bg-primary/15 text-primary flex items-center justify-center">
+      <span class="material-symbols-outlined text-3xl">sports_esports</span>
     </div>
-
-    <article
-      *ngFor="let caseItem of dashboard.cases"
-      class="group glass-hover bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden max-w-3xl mx-auto transition-all"
+    <div>
+      <h3 class="text-2xl font-manrope font-semibold text-on-surface">Simulador Unity WebGL</h3>
+      <p class="text-on-surface-variant mt-2">
+        Entra al entorno 3D del hospital y la comisaría, responde las decisiones del caso y guarda tu resultado final.
+      </p>
+    </div>
+    <button
+      type="button"
+      (click)="openUnityGame()"
+      class="neon-btn bg-primary text-on-primary px-8 py-3 rounded-xl font-semibold hover:opacity-90 transition-opacity inline-flex items-center gap-2"
     >
-      <div class="p-8 flex flex-col items-center text-center">
-        <div class="flex flex-wrap items-center justify-center gap-3 mb-4">
-          <span class="neon-badge-cyan px-3 py-1 text-xs font-semibold">{{ caseItem.level }}</span>
-          <span class="neon-badge-blue px-3 py-1 text-xs font-semibold">{{ caseItem.category }}</span>
-          <span class="neon-badge-blue px-3 py-1 text-xs font-semibold">{{ statusLabel(caseItem.studentStatus) }}</span>
-        </div>
-
-        <h4 class="text-2xl font-manrope font-semibold neon-heading neon-cyan mb-4 cursor-pointer" (click)="openCase(caseItem)">
-          {{ caseItem.title }}
-        </h4>
-        <p class="text-on-surface-variant mb-6 leading-relaxed max-w-2xl">{{ caseItem.description }}</p>
-
-        <div class="flex flex-wrap justify-center gap-2 mb-8">
-          <span *ngFor="let comp of caseItem.competencies" class="neon-pill px-3 py-1 rounded-lg text-xs">
-            {{ comp }}
-          </span>
-        </div>
-
-        <div class="flex flex-col items-center gap-4 pt-6 border-t border-outline-variant w-full">
-          <div class="flex items-center gap-2 text-xs text-on-surface-variant">
-            <span class="material-symbols-outlined text-sm">groups</span>
-            <span>{{ caseItem.studentsEnrolled }} estudiante{{ caseItem.studentsEnrolled === 1 ? '' : 's' }} ha{{ caseItem.studentsEnrolled === 1 ? '' : 'n' }} intentado este caso</span>
-          </div>
-
-          <div class="flex flex-col items-center gap-3">
-            <div class="flex flex-col items-center gap-1" *ngIf="isLost(caseItem.studentStatus)">
-              <span class="text-xs neon-coral font-bold uppercase">{{ lostLabel(caseItem.studentStatus) }}</span>
-              <span *ngIf="caseItem.resetPending" class="neon-badge-gold px-3 py-1 text-[10px] font-semibold">Solicitud pendiente</span>
-              <span *ngIf="!caseItem.resetPending" class="text-[10px] text-on-surface-variant uppercase tracking-wider">Solicita al profesor reiniciar tus intentos</span>
-            </div>
-            <button
-              *ngIf="isLost(caseItem.studentStatus) && !caseItem.resetPending"
-              (click)="requestReset(caseItem)"
-              class="neon-btn bg-primary text-on-primary px-8 py-3 rounded-full text-sm font-medium hover:bg-primary-container transition-all active:scale-95 flex items-center justify-center gap-2"
-            >
-              Solicitar reinicio de intentos
-              <span class="material-symbols-outlined">replay</span>
-            </button>
-            <button
-              *ngIf="!isLost(caseItem.studentStatus)"
-              (click)="openCase(caseItem)"
-              class="neon-btn bg-primary text-on-primary px-8 py-3 rounded-full text-sm font-medium hover:bg-primary-container transition-all active:scale-95 flex items-center justify-center gap-2"
-            >
-              {{ caseItem.studentStatus === 'IN_PROGRESS' ? 'Continuar Caso' : 'Iniciar Caso' }}
-              <span class="material-symbols-outlined">arrow_forward</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </article>
+      Jugar simulador Unity
+      <span class="material-symbols-outlined">arrow_forward</span>
+    </button>
   </section>
+
 </div>
 
 <div *ngIf="loading" class="p-12 text-center text-on-surface-variant">Cargando panel...</div>
+
+<section *ngIf="!loading && !dashboard" class="p-stack-lg max-w-[900px] mx-auto">
+  <div class="neon-panel glass-hover rounded-2xl p-10 text-center space-y-6">
+    <div class="mx-auto w-16 h-16 rounded-2xl bg-primary/15 text-primary flex items-center justify-center">
+      <span class="material-symbols-outlined text-4xl">sports_esports</span>
+    </div>
+    <div class="space-y-3">
+      <h2 class="text-3xl font-manrope font-semibold neon-heading neon-blue">Panel de estudiante</h2>
+      <p class="text-on-surface-variant max-w-2xl mx-auto">
+        {{ errorMessage || 'El panel no respondió en este momento, pero el simulador sigue disponible.' }}
+      </p>
+    </div>
+    <div class="flex flex-col sm:flex-row justify-center gap-3">
+      <button
+        type="button"
+        (click)="load()"
+        class="neon-btn bg-primary text-on-primary px-8 py-3 rounded-xl font-semibold hover:opacity-90 transition-opacity inline-flex items-center justify-center gap-2"
+      >
+        Reintentar carga
+        <span class="material-symbols-outlined">refresh</span>
+      </button>
+      <button
+        type="button"
+        (click)="openUnityGame()"
+        class="neon-btn bg-secondary text-on-secondary px-8 py-3 rounded-xl font-semibold hover:opacity-90 transition-opacity inline-flex items-center justify-center gap-2"
+      >
+        Jugar simulador
+        <span class="material-symbols-outlined">arrow_forward</span>
+      </button>
+    </div>
+  </div>
+</section>

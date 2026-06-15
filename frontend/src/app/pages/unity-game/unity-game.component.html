@@ -1,0 +1,104 @@
+<section class="max-w-[1280px] mx-auto p-gutter space-y-stack-lg">
+  <div class="flex flex-col gap-2 text-center items-center max-w-3xl mx-auto">
+    <span class="neon-badge-cyan px-4 py-1 text-xs font-semibold uppercase">Unity WebGL</span>
+    <h2 class="text-3xl font-manrope font-semibold neon-heading neon-blue">Misión Psicosocial: Ruta de Protección</h2>
+    <p class="text-on-surface-variant">
+      {{ caseTitle }}. Consulta tus intentos, inicia el simulador y guarda el resultado final en la base de datos.
+    </p>
+  </div>
+
+  <div *ngIf="loading" class="p-12 text-center text-on-surface-variant">Consultando intentos...</div>
+
+  <ng-container *ngIf="!loading && availability">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter">
+      <div class="glass-card rounded-xl p-6 text-center">
+        <p class="text-sm uppercase tracking-wider text-on-surface-variant">Intentos usados</p>
+        <p class="text-5xl font-manrope neon-stat-blue mt-2">{{ availability.usedAttempts }}</p>
+      </div>
+      <div class="glass-card rounded-xl p-6 text-center">
+        <p class="text-sm uppercase tracking-wider text-on-surface-variant">Intentos restantes</p>
+        <p class="text-5xl font-manrope neon-stat-cyan mt-2">{{ availability.remainingAttempts }}</p>
+      </div>
+      <div class="glass-card rounded-xl p-6 text-center">
+        <p class="text-sm uppercase tracking-wider text-on-surface-variant">Máximo permitido</p>
+        <p class="text-5xl font-manrope neon-stat-gold mt-2">{{ availability.maxAttempts }}</p>
+      </div>
+    </div>
+
+    <div *ngIf="!availability.canPlay" class="glass-card rounded-xl p-10 text-center border border-error/30">
+      <span class="material-symbols-outlined text-5xl text-error mb-3">lock</span>
+      <h3 class="text-2xl font-manrope font-semibold mb-2">Ya usaste los 2 intentos disponibles para este caso.</h3>
+      <p class="text-on-surface-variant mb-6">Solicita al profesor reiniciar tus intentos si necesitas volver a jugar.</p>
+      <a routerLink="/dashboard" class="neon-btn bg-primary text-on-primary px-8 py-3 rounded-lg inline-flex items-center gap-2">
+        Volver al panel
+        <span class="material-symbols-outlined">arrow_back</span>
+      </a>
+    </div>
+
+    <div *ngIf="availability.canPlay && !launched" class="neon-panel glass-hover rounded-xl p-10 text-center">
+      <h3 class="text-2xl font-manrope font-semibold neon-cyan mb-3">Simulador listo</h3>
+      <p class="text-on-surface-variant max-w-xl mx-auto mb-6">
+        Al terminar Unity debe enviar el resultado al backend. El servidor recalcula automáticamente el número de intento y los intentos restantes.
+      </p>
+      <button (click)="launch()" [disabled]="saving" class="neon-btn bg-primary text-on-primary px-8 py-3 rounded-lg font-medium inline-flex items-center gap-2 disabled:opacity-60">
+        <span class="material-symbols-outlined">play_arrow</span>
+        {{ saving ? 'Reservando intento...' : 'Iniciar simulador' }}
+      </button>
+    </div>
+
+    <div *ngIf="launched" class="glass-card rounded-xl overflow-hidden shadow-lg">
+      <div class="flex items-center justify-between px-5 py-3 border-b border-outline-variant">
+        <div>
+          <h3 class="font-manrope font-semibold">Simulador Unity</h3>
+          <p class="text-xs text-on-surface-variant">Haz clic dentro del juego para enfocar el teclado.</p>
+        </div>
+        <button (click)="launched = false; loadState()" class="px-4 py-2 rounded-lg bg-surface-container-high text-sm">
+          Cerrar
+        </button>
+      </div>
+      <iframe
+        [src]="unityUrl"
+        (load)="onUnityLoaded($event)"
+        allow="fullscreen; gamepad"
+        class="w-full h-[720px] bg-white border-0"
+        title="Unity WebGL Misión Psicosocial">
+      </iframe>
+    </div>
+
+    <div class="glass-card rounded-xl p-6" *ngIf="results.length > 0">
+      <h3 class="text-xl font-manrope font-semibold neon-blue mb-4">Mis resultados Unity</h3>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead>
+            <tr class="border-b border-outline-variant text-xs uppercase text-on-surface-variant">
+              <th class="pb-3 px-2">Intento</th>
+              <th class="pb-3 px-2">Clínico</th>
+              <th class="pb-3 px-2">Ético</th>
+              <th class="pb-3 px-2">Normativo</th>
+              <th class="pb-3 px-2">Total</th>
+              <th class="pb-3 px-2">Estado</th>
+              <th class="pb-3 px-2">Fecha</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-outline-variant">
+            <tr *ngFor="let result of results">
+              <td class="py-3 px-2">{{ result.attemptNumber }}</td>
+              <td class="py-3 px-2">{{ result.clinicalScore }}%</td>
+              <td class="py-3 px-2">{{ result.ethicalScore }}%</td>
+              <td class="py-3 px-2">{{ result.normativeScore }}%</td>
+              <td class="py-3 px-2 font-bold">{{ result.totalScore }}%</td>
+              <td class="py-3 px-2">
+                <span class="px-2 py-1 rounded-full text-xs font-semibold"
+                      [class.status-badge-passed]="result.status === 'APPROVED'"
+                      [class.status-badge-failed]="result.status === 'FAILED'">
+                  {{ result.status === 'IN_PROGRESS' ? 'En progreso' : (result.status === 'APPROVED' ? 'Aprobado' : 'Perdido') }}
+                </span>
+              </td>
+              <td class="py-3 px-2 text-on-surface-variant">{{ result.createdAt | date:'short' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </ng-container>
+</section>

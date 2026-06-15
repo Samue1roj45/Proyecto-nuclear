@@ -36,7 +36,7 @@ public class User {
     private boolean enabled = true;
 
     @Builder.Default
-    private int maxAttempts = 3;
+    private int maxAttempts = 2;
 
     @Enumerated(EnumType.STRING)
     @Builder.Default

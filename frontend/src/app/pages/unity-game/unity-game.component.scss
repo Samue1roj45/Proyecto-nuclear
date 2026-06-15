@@ -1,0 +1,7 @@
+:host {
+  display: block;
+}
+
+iframe {
+  min-height: min(720px, calc(100vh - 180px));
+}

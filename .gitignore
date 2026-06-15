@@ -19,3 +19,19 @@ frontend/coverage/
 .DS_Store
 Thumbs.db
 desktop.ini
+# Backend local y archivos generados
+backend/data/
+backend/*.log
+backend/**/*.log
+backend/attempt-results-backup.json
+
+# Frontend local y logs
+frontend/.codex-logs/
+frontend/*.log
+frontend/**/*.log
+
+# Logs generados por Unity
+unity-*.log
+
+# Configuración privada adicional
+application-local.properties
