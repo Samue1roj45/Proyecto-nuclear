@@ -5,23 +5,8 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService } from '../../services/api.service';
 import { AuthService } from '../../services/auth.service';
 import { ToastService } from '../../services/toast.service';
-import { AttemptDetail, AttemptResult, AttemptSummary, ReportsSummary } from '../../models';
+import { AttemptResult } from '../../models';
 import { GlassSelectComponent } from '../../components/glass-select/glass-select.component';
-
-interface RecentAttemptRow {
-  id: string;
-  source: 'WEB' | 'UNITY';
-  studentName: string;
-  caseTitle: string;
-  attemptNumber: number;
-  dateLabel: string;
-  totalScore: number;
-  status: string;
-  clinicalScore: number;
-  ethicalScore: number;
-  normativeScore: number;
-  webAttempt?: AttemptSummary;
-}
 
 @Component({
   selector: 'app-reports',
@@ -37,11 +22,8 @@ export class ReportsComponent implements OnInit {
   private auth = inject(AuthService);
   router = inject(Router);
 
-  reports: ReportsSummary | null = null;
-  unityResults: AttemptResult[] = [];
-  unityResultsLoading = false;
-  selectedAttempt: AttemptSummary | null = null;
-  detail: AttemptDetail | null = null;
+  results: AttemptResult[] = [];
+  selectedResult: AttemptResult | null = null;
   loading = true;
 
   search = '';
@@ -50,9 +32,8 @@ export class ReportsComponent implements OnInit {
 
   readonly statusFilterOptions = [
     { value: 'ALL', label: 'Todos los estados' },
-    { value: 'PASSED', label: 'Aprobados' },
+    { value: 'APPROVED', label: 'Aprobados' },
     { value: 'FAILED', label: 'No aprobados' },
-    { value: 'BLOCKED', label: 'Bloqueados' },
   ];
 
   readonly sortOptions = [
@@ -66,69 +47,59 @@ export class ReportsComponent implements OnInit {
     return this.auth.isAdmin();
   }
 
-  get recentRows(): RecentAttemptRow[] {
-    const webRows = (this.reports?.attempts ?? []).map((attempt) => ({
-      id: `web-${attempt.id}`,
-      source: 'WEB' as const,
-      studentName: attempt.studentName,
-      caseTitle: attempt.caseTitle,
-      attemptNumber: attempt.attemptNumber,
-      dateLabel: attempt.date,
-      totalScore: attempt.totalScore,
-      status: attempt.status,
-      clinicalScore: attempt.clinicalScore,
-      ethicalScore: attempt.ethicalScore,
-      normativeScore: attempt.normativeScore,
-      webAttempt: attempt,
-    }));
+  get filteredResults(): AttemptResult[] {
+    let rows = this.results.filter((result) => result.status !== 'IN_PROGRESS');
 
-    const unityRows = this.completedUnityResults.map((result) => ({
-      id: `unity-${result.id}`,
-      source: 'UNITY' as const,
-      studentName: result.studentName,
-      caseTitle: result.caseTitle,
-      attemptNumber: result.attemptNumber,
-      dateLabel: this.formatDate(result.createdAt),
-      totalScore: result.totalScore,
-      status: result.status,
-      clinicalScore: result.clinicalScore,
-      ethicalScore: result.ethicalScore,
-      normativeScore: result.normativeScore,
-    }));
+    if (this.statusFilter !== 'ALL') {
+      rows = rows.filter((result) => result.status === this.statusFilter);
+    }
 
-    return [...unityRows, ...webRows];
+    if (this.search.trim()) {
+      const q = this.search.trim().toLowerCase();
+      rows = rows.filter(
+        (result) =>
+          result.studentName.toLowerCase().includes(q) ||
+          result.caseTitle.toLowerCase().includes(q)
+      );
+    }
+
+    rows = [...rows].sort((a, b) => {
+      switch (this.sortBy) {
+        case 'score':
+          return b.totalScore - a.totalScore;
+        case 'scoreAsc':
+          return a.totalScore - b.totalScore;
+        case 'name':
+          return a.studentName.localeCompare(b.studentName, 'es');
+        default:
+          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      }
+    });
+
+    return rows;
   }
 
-  get completedUnityResults(): AttemptResult[] {
-    return this.unityResults.filter((result) => result.status !== 'IN_PROGRESS');
-  }
-
-  get completedRecentRows(): RecentAttemptRow[] {
-    return this.recentRows.filter((row) => row.status !== 'IN_PROGRESS');
-  }
-
-  get combinedApprovalRate(): number {
-    const rows = this.completedRecentRows;
-    if (rows.length === 0) return this.reports?.approvalRate ?? 0;
-    const approved = rows.filter((row) => this.isPassed(row.status)).length;
+  get approvalRate(): number {
+    const rows = this.filteredResults;
+    if (rows.length === 0) return 0;
+    const approved = rows.filter((row) => row.status === 'APPROVED').length;
     return this.round((approved * 100) / rows.length);
   }
 
-  get combinedCasesAttempted(): number {
-    const caseTitles = new Set(this.completedRecentRows.map((row) => row.caseTitle));
-    return caseTitles.size || this.reports?.casesAttempted || 0;
+  get casesAttempted(): number {
+    return new Set(this.filteredResults.map((row) => row.caseTitle)).size;
   }
 
-  get combinedAvgEthical(): number {
-    return this.average(this.completedRecentRows.map((row) => row.ethicalScore), this.reports?.avgEthical ?? 0);
+  get avgEthical(): number {
+    return this.average(this.filteredResults.map((row) => row.ethicalScore));
   }
 
-  get combinedAvgClinical(): number {
-    return this.average(this.completedRecentRows.map((row) => row.clinicalScore), this.reports?.avgClinical ?? 0);
+  get avgClinical(): number {
+    return this.average(this.filteredResults.map((row) => row.clinicalScore));
   }
 
-  get combinedAvgNormative(): number {
-    return this.average(this.completedRecentRows.map((row) => row.normativeScore), this.reports?.avgNormative ?? 0);
+  get avgNormative(): number {
+    return this.average(this.filteredResults.map((row) => row.normativeScore));
   }
 
   ngOnInit(): void {
@@ -140,24 +111,6 @@ export class ReportsComponent implements OnInit {
 
   load(): void {
     this.loading = true;
-    this.loadUnityResults();
-    this.api.getReports(this.search, this.statusFilter, this.sortBy).subscribe({
-      next: (data) => {
-        this.reports = data;
-        if (data.attempts.length > 0) {
-          this.selectAttempt(data.attempts[0]);
-        } else {
-          this.selectedAttempt = null;
-          this.detail = null;
-        }
-        this.loading = false;
-      },
-      error: () => (this.loading = false),
-    });
-  }
-
-  loadUnityResults(): void {
-    this.unityResultsLoading = true;
     const currentUser = this.auth.currentUser();
     const source$ = this.isAdmin
       ? this.api.getAttemptResults()
@@ -165,30 +118,20 @@ export class ReportsComponent implements OnInit {
 
     source$.subscribe({
       next: (data) => {
-        this.unityResults = data;
-        this.unityResultsLoading = false;
+        this.results = data;
+        this.selectedResult = this.filteredResults[0] ?? null;
+        this.loading = false;
       },
       error: () => {
-        this.unityResults = [];
-        this.unityResultsLoading = false;
+        this.results = [];
+        this.selectedResult = null;
+        this.loading = false;
       },
     });
   }
 
-  selectAttempt(attempt: AttemptSummary): void {
-    this.selectedAttempt = attempt;
-    this.api.getAttemptFullDetail(attempt.id).subscribe({
-      next: (d) => (this.detail = d),
-    });
-  }
-
-  selectRecent(row: RecentAttemptRow): void {
-    if (row.webAttempt) {
-      this.selectAttempt(row.webAttempt);
-    } else {
-      this.selectedAttempt = null;
-      this.detail = null;
-    }
+  selectResult(result: AttemptResult): void {
+    this.selectedResult = result;
   }
 
   ringOffset(score: number): number {
@@ -196,21 +139,13 @@ export class ReportsComponent implements OnInit {
     return circumference - (score / 100) * circumference;
   }
 
-  unityStatusLabel(status: string): string {
+  statusLabel(status: string): string {
     if (status === 'IN_PROGRESS') return 'En progreso';
     return status === 'APPROVED' ? 'Aprobado' : 'Perdido';
   }
 
-  recentStatusLabel(status: string): string {
-    if (status === 'APPROVED' || status === 'PASSED') return 'Aprobado';
-    if (status === 'FAILED') return 'Perdido';
-    if (status === 'IN_PROGRESS') return 'En progreso';
-    if (status === 'BLOCKED') return 'Bloqueado';
-    return status;
-  }
-
   isPassed(status: string): boolean {
-    return status === 'APPROVED' || status === 'PASSED';
+    return status === 'APPROVED';
   }
 
   exportAll(): void {
@@ -229,17 +164,8 @@ export class ReportsComponent implements OnInit {
     });
   }
 
-  private formatDate(value: string): string {
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return value;
-    return new Intl.DateTimeFormat('es-CO', {
-      dateStyle: 'short',
-      timeStyle: 'short',
-    }).format(date);
-  }
-
-  private average(values: number[], fallback: number): number {
-    if (values.length === 0) return fallback;
+  private average(values: number[]): number {
+    if (values.length === 0) return 0;
     return this.round(values.reduce((sum, value) => sum + value, 0) / values.length);
   }
 

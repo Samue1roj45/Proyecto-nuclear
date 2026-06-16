@@ -6,13 +6,14 @@ import { AuthService } from '../../services/auth.service';
 import { AuthTransitionService } from '../../services/auth-transition.service';
 import { NotificationStore } from '../../services/notification-store.service';
 import { ToastComponent } from '../../components/toast/toast.component';
+import { ConfirmDialogComponent } from '../../components/confirm-dialog/confirm-dialog.component';
 import { UserAvatarComponent } from '../../components/user-avatar/user-avatar.component';
 import { AppNotification } from '../../models';
 
 @Component({
   selector: 'app-main-layout',
   standalone: true,
-  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, FormsModule, ToastComponent, UserAvatarComponent],
+  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, FormsModule, ToastComponent, ConfirmDialogComponent, UserAvatarComponent],
   templateUrl: './main-layout.component.html',
 })
 export class MainLayoutComponent implements OnInit, OnDestroy {

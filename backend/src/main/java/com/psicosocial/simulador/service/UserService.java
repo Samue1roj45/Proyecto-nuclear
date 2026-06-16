@@ -9,7 +9,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -19,9 +18,7 @@ import java.util.Locale;
 public class UserService {
 
     private final UserRepository userRepository;
-    private final AttemptRepository attemptRepository;
     private final AttemptResultRepository attemptResultRepository;
-    private final CaseStudyRepository caseStudyRepository;
     private final ResetRequestRepository resetRequestRepository;
     private final StudentGroupRepository groupRepository;
     private final NotificationService notificationService;
@@ -58,34 +55,13 @@ public class UserService {
     public UserDetailDto getUserDetail(Long id) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
-        List<Attempt> attempts = attemptRepository.findByUserOrderByStartedAtDesc(user);
-        List<Attempt> finishedAttempts = attempts.stream()
-                .filter(a -> a.getStatus() != AttemptStatus.IN_PROGRESS)
-                .toList();
         List<AttemptResult> unityAttempts = attemptResultRepository.findByStudentIdAndArchivedFalseOrderByCreatedAtDesc(user.getId()).stream()
                 .filter(result -> result.getStatus() != AttemptResultStatus.IN_PROGRESS)
                 .toList();
-        double avgC = averageScores(
-                finishedAttempts.stream().mapToDouble(Attempt::getClinicalScore).sum(),
-                unityAttempts.stream().mapToDouble(AttemptResult::getClinicalScore).sum(),
-                finishedAttempts.size(),
-                unityAttempts.size()
-        );
-        double avgE = averageScores(
-                finishedAttempts.stream().mapToDouble(Attempt::getEthicalScore).sum(),
-                unityAttempts.stream().mapToDouble(AttemptResult::getEthicalScore).sum(),
-                finishedAttempts.size(),
-                unityAttempts.size()
-        );
-        double avgN = averageScores(
-                finishedAttempts.stream().mapToDouble(Attempt::getNormativeScore).sum(),
-                unityAttempts.stream().mapToDouble(AttemptResult::getNormativeScore).sum(),
-                finishedAttempts.size(),
-                unityAttempts.size()
-        );
-        List<AttemptSummaryDto> history = new ArrayList<>();
-        history.addAll(finishedAttempts.stream().map(this::toAttemptSummary).toList());
-        history.addAll(unityAttempts.stream().map(this::toAttemptSummary).toList());
+        double avgC = average(unityAttempts, AttemptResult::getClinicalScore);
+        double avgE = average(unityAttempts, AttemptResult::getEthicalScore);
+        double avgN = average(unityAttempts, AttemptResult::getNormativeScore);
+        List<AttemptSummaryDto> history = unityAttempts.stream().map(this::toAttemptSummary).toList();
 
         return UserDetailDto.builder()
                 .user(toDto(user))
@@ -113,7 +89,7 @@ public class UserService {
                 .build();
         userRepository.save(user);
         notificationService.notify(user, "Bienvenido a Misión Psicosocial",
-                "Tu cuenta ha sido creada. Ya puedes iniciar los casos asignados.",
+                "Tu cuenta ha sido creada. Ya puedes iniciar el simulador 3D.",
                 NotificationType.ACCOUNT, "/dashboard");
         return toDto(user);
     }
@@ -151,7 +127,7 @@ public class UserService {
             group.getMembers().remove(user);
             groupRepository.save(group);
         });
-        attemptRepository.findByUserOrderByStartedAtDesc(user).forEach(attemptRepository::delete);
+        attemptResultRepository.findByStudentIdOrderByCreatedAtDesc(id).forEach(attemptResultRepository::delete);
         userRepository.delete(user);
         return MessageResponse.builder().message("Usuario eliminado").build();
     }
@@ -191,13 +167,10 @@ public class UserService {
     public UserDto resetAttempts(Long id) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
-        int existingClassicAttempts = (int) attemptRepository.findByUserAndArchivedFalseOrderByStartedAtDesc(user).stream()
-                .filter(a -> a.getStatus() != AttemptStatus.IN_PROGRESS)
-                .count();
         int existingUnityAttempts = (int) attemptResultRepository.findByStudentIdAndArchivedFalseOrderByCreatedAtDesc(id).stream()
                 .filter(result -> result.getStatus() != AttemptResultStatus.IN_PROGRESS)
                 .count();
-        user.setMaxAttempts(Math.max(user.getMaxAttempts(), Math.max(existingClassicAttempts, existingUnityAttempts) + 2));
+        user.setMaxAttempts(Math.max(user.getMaxAttempts(), existingUnityAttempts + 2));
         userRepository.save(user);
         resetRequestRepository.findByApprovedFalse().stream()
                 .filter(r -> r.getUser().getId().equals(id))
@@ -207,33 +180,29 @@ public class UserService {
                 });
         notificationService.notify(user, "Intentos reiniciados",
                 "El profesor habilitó dos intentos adicionales. Tus reportes anteriores se conservan.",
-                NotificationType.RESET_APPROVED, "/dashboard");
+                NotificationType.RESET_APPROVED, "/student/game");
         return toDto(user);
     }
 
     private boolean isBlocked(User user) {
-        return userRepository.findById(user.getId())
-                .map(u -> attemptRepository.findByUserAndArchivedFalseOrderByStartedAtDesc(u).stream()
-                        .anyMatch(a -> a.getStatus() == AttemptStatus.BLOCKED))
-                .orElse(false);
+        return attemptResultRepository.findByStudentIdAndArchivedFalseOrderByCreatedAtDesc(user.getId()).stream()
+                .filter(result -> result.getStatus() != AttemptResultStatus.IN_PROGRESS)
+                .collect(java.util.stream.Collectors.groupingBy(AttemptResult::getCaseId))
+                .values().stream()
+                .anyMatch(results -> {
+                    boolean approved = results.stream().anyMatch(r -> r.getStatus() == AttemptResultStatus.APPROVED);
+                    return !approved && results.size() >= user.getMaxAttempts();
+                });
     }
 
     private UserDto toDto(User user) {
-        List<Attempt> attempts = attemptRepository.findByUserOrderByStartedAtDesc(user);
-        List<Attempt> finishedAttempts = attempts.stream()
-                .filter(a -> a.getStatus() != AttemptStatus.IN_PROGRESS)
-                .toList();
         List<AttemptResult> unityAttempts = attemptResultRepository.findByStudentIdAndArchivedFalseOrderByCreatedAtDesc(user.getId()).stream()
                 .filter(result -> result.getStatus() != AttemptResultStatus.IN_PROGRESS)
                 .toList();
-        long passed = finishedAttempts.stream().filter(a -> a.getStatus() == AttemptStatus.PASSED).count()
-                + unityAttempts.stream().filter(result -> result.getStatus() == AttemptResultStatus.APPROVED).count();
-        double totalScore = finishedAttempts.stream().mapToDouble(Attempt::getTotalScore).sum()
-                + unityAttempts.stream().mapToDouble(AttemptResult::getTotalScore).sum();
-        int finishedCount = finishedAttempts.size() + unityAttempts.size();
+        long passed = unityAttempts.stream().filter(result -> result.getStatus() == AttemptResultStatus.APPROVED).count();
+        double totalScore = unityAttempts.stream().mapToDouble(AttemptResult::getTotalScore).sum();
+        int finishedCount = unityAttempts.size();
         double avg = finishedCount == 0 ? 0 : totalScore / finishedCount;
-        boolean blocked = attemptRepository.findByUserAndArchivedFalseOrderByStartedAtDesc(user).stream()
-                .anyMatch(a -> a.getStatus() == AttemptStatus.BLOCKED);
 
         return UserDto.builder()
                 .id(user.getId())
@@ -243,28 +212,11 @@ public class UserService {
                 .avatarUrl(user.getAvatarUrl())
                 .enabled(user.isEnabled())
                 .maxAttempts(user.getMaxAttempts())
-                .blocked(blocked)
-                .totalAttempts(attempts.size() + unityAttempts.size())
+                .blocked(isBlocked(user))
+                .totalAttempts(unityAttempts.size())
                 .passedAttempts(passed)
                 .averageScore(round(avg))
                 .authProvider(user.getAuthProvider())
-                .build();
-    }
-
-    private AttemptSummaryDto toAttemptSummary(Attempt a) {
-        String date = a.getCompletedAt() != null ? a.getCompletedAt().format(FORMATTER) : a.getStartedAt().format(FORMATTER);
-        return AttemptSummaryDto.builder()
-                .id(a.getId())
-                .studentName(a.getUser().getFullName())
-                .studentEmail(a.getUser().getEmail())
-                .caseTitle(a.getCaseStudy().getTitle())
-                .attemptNumber(a.getAttemptNumber())
-                .date(date)
-                .totalScore(a.getTotalScore())
-                .status(a.getStatus().name())
-                .clinicalScore(a.getClinicalScore())
-                .ethicalScore(a.getEthicalScore())
-                .normativeScore(a.getNormativeScore())
                 .build();
     }
 
@@ -292,20 +244,19 @@ public class UserService {
 
     private String mapUnityStatus(AttemptResultStatus status) {
         return switch (status) {
-            case APPROVED -> AttemptStatus.PASSED.name();
-            case FAILED -> AttemptStatus.FAILED.name();
-            case IN_PROGRESS -> AttemptStatus.IN_PROGRESS.name();
+            case APPROVED -> "PASSED";
+            case FAILED -> "FAILED";
+            case IN_PROGRESS -> "IN_PROGRESS";
         };
+    }
+
+    private double average(List<AttemptResult> results, java.util.function.ToDoubleFunction<AttemptResult> mapper) {
+        if (results.isEmpty()) return 0;
+        return results.stream().mapToDouble(mapper).average().orElse(0);
     }
 
     private double round(double v) {
         return Math.round(v * 100.0) / 100.0;
-    }
-
-    private double averageScores(double classicSum, double unitySum, int classicCount, int unityCount) {
-        int total = classicCount + unityCount;
-        if (total == 0) return 0;
-        return (classicSum + unitySum) / total;
     }
 
     private String resolveAvatarUrl(String avatarUrl) {

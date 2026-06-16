@@ -41,6 +41,8 @@
       var unityMovementTick = 0;
       var unityPendingAttemptPayload = unityReadAttemptPayloadFromUrl();
       var unityAttemptRetryTimer = null;
+      var unityLiveScorePollTimer = null;
+      var unityAnswerKeyBridgeInstalled = false;
 
       function unityReadAttemptPayloadFromUrl() {
         var query = new URLSearchParams(window.location.search);
@@ -59,6 +61,10 @@
         window.saveUnityResult = function (result) {
           var payload = typeof result === "string" ? JSON.parse(result) : result;
 
+          if (typeof window.updateUnityScores === "function") {
+            window.updateUnityScores(payload);
+          }
+
           if (window.parent && window.parent !== window) {
             window.parent.postMessage({ type: "UNITY_RESULT", payload: payload }, "*");
             return;
@@ -67,6 +73,14 @@
           console.warn("Mision Psicosocial: resultado Unity generado fuera de Angular; no se guarda para evitar descoordinar usuario e intentos.", payload);
         };
       }
+
+      window.updateUnityScores = function (rawScores) {
+        var payload = typeof rawScores === "string" ? JSON.parse(rawScores) : rawScores;
+
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: "UNITY_SCORE_UPDATE", payload: payload }, "*");
+        }
+      };
 
       function unityFocusCanvas() {
         if (!canvas) return;
@@ -193,6 +207,47 @@
         }, 33);
 
         console.log("Mision Psicosocial: puente WebGL de teclado instalado.");
+        unityInstallAnswerKeyBridge();
+      }
+
+      function unityInstallAnswerKeyBridge() {
+        if (unityAnswerKeyBridgeInstalled) return;
+        unityAnswerKeyBridgeInstalled = true;
+
+        var answerKeyMap = {
+          Digit1: 0,
+          Digit2: 1,
+          Digit3: 2,
+          Digit4: 3,
+          Numpad1: 0,
+          Numpad2: 1,
+          Numpad3: 2,
+          Numpad4: 3
+        };
+
+        window.addEventListener("keydown", function (event) {
+          if (Object.prototype.hasOwnProperty.call(answerKeyMap, event.code) === false) {
+            return;
+          }
+
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage({
+              type: "UNITY_ANSWER_KEY",
+              optionIndex: answerKeyMap[event.code]
+            }, "*");
+          }
+        });
+      }
+
+      function unityStartLiveScoreBridgePoll() {
+        if (unityLiveScorePollTimer !== null) {
+          clearInterval(unityLiveScorePollTimer);
+        }
+
+        unityLiveScorePollTimer = setInterval(function () {
+          if (!unityInstanceRef) return;
+          unitySendMessage("LiveScoreBridge", "PublishCurrentScores", "");
+        }, 500);
       }
 
       // Shows a temporary message banner/ribbon for a few seconds, or
@@ -285,6 +340,7 @@
                 window.unityInstance = unityInstance;
                 unityInstallInputBridge();
                 unityStartAttemptSyncRetry();
+                unityStartLiveScoreBridgePoll();
                 fullscreenButton.onclick = () => {
                   unityInstance.SetFullscreen(1);
                 };

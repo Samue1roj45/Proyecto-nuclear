@@ -3,11 +3,10 @@
   <section class="flex flex-col gap-2 text-center items-center max-w-3xl mx-auto">
     <h2 class="text-3xl font-manrope font-semibold neon-heading neon-blue">{{ isAdmin ? 'Casos del simulador' : 'Panel de estudiante' }}</h2>
     <p class="text-lg text-on-surface-variant">
-      {{ isAdmin ? 'Explora los casos disponibles y abre el simulador para previsualizarlos.' : 'Recorre el caso, vive la simulación y consulta tus reportes de desempeño.' }}
+      {{ isAdmin ? 'Gestiona casos y revisa el desempeño de los estudiantes.' : 'Entra al simulador 3D, completa el caso y consulta tus reportes de desempeño.' }}
     </p>
   </section>
 
-  <p *ngIf="message" class="text-sm bg-secondary-container text-on-secondary-container px-4 py-2 rounded-lg">{{ message }}</p>
 
   <!-- Stats (propias del estudiante) -->
   <section *ngIf="!isAdmin" class="grid grid-cols-1 md:grid-cols-4 gap-gutter">
@@ -54,14 +53,17 @@
     </div>
   </section>
 
-  <section *ngIf="!isAdmin" class="neon-panel glass-hover rounded-xl p-8 max-w-3xl mx-auto text-center space-y-4">
+  <section *ngIf="!isAdmin && unityAvailability?.canPlay" class="neon-panel glass-hover rounded-xl p-8 max-w-3xl mx-auto text-center space-y-4">
     <div class="mx-auto w-14 h-14 rounded-2xl bg-primary/15 text-primary flex items-center justify-center">
       <span class="material-symbols-outlined text-3xl">sports_esports</span>
     </div>
     <div>
-      <h3 class="text-2xl font-manrope font-semibold text-on-surface">Simulador Unity WebGL</h3>
+      <h3 class="text-2xl font-manrope font-semibold text-on-surface">Simulador 3D</h3>
       <p class="text-on-surface-variant mt-2">
-        Entra al entorno 3D del hospital y la comisaría, responde las decisiones del caso y guarda tu resultado final.
+        Entra al entorno del hospital y la comisaría, responde con 1, 2, 3 o 4 y observa tu puntaje en vivo.
+      </p>
+      <p class="text-sm text-on-surface-variant mt-2">
+        Intentos restantes: {{ unityAvailability?.remainingAttempts ?? 0 }} / {{ unityAvailability?.maxAttempts ?? 0 }}
       </p>
     </div>
     <button
@@ -69,9 +71,17 @@
       (click)="openUnityGame()"
       class="neon-btn bg-primary text-on-primary px-8 py-3 rounded-xl font-semibold hover:opacity-90 transition-opacity inline-flex items-center gap-2"
     >
-      Jugar simulador Unity
+      Jugar simulador
       <span class="material-symbols-outlined">arrow_forward</span>
     </button>
+  </section>
+
+  <section *ngIf="!isAdmin && unityAvailability && !unityAvailability.canPlay" class="glass-card rounded-xl p-8 max-w-3xl mx-auto text-center border border-error/30 space-y-3">
+    <span class="material-symbols-outlined text-4xl text-error">lock</span>
+    <h3 class="text-xl font-manrope font-semibold">Simulador no disponible</h3>
+    <p class="text-on-surface-variant">
+      Ya usaste tus {{ unityAvailability.maxAttempts }} intentos. Solicita al profesor reiniciarlos para volver a jugar.
+    </p>
   </section>
 
 </div>
@@ -99,6 +109,7 @@
         <span class="material-symbols-outlined">refresh</span>
       </button>
       <button
+        *ngIf="unityAvailability?.canPlay"
         type="button"
         (click)="openUnityGame()"
         class="neon-btn bg-secondary text-on-secondary px-8 py-3 rounded-xl font-semibold hover:opacity-90 transition-opacity inline-flex items-center justify-center gap-2"

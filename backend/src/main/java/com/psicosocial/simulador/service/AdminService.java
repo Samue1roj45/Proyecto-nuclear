@@ -18,7 +18,6 @@ public class AdminService {
 
     private final UserRepository userRepository;
     private final CaseStudyRepository caseStudyRepository;
-    private final AttemptRepository attemptRepository;
     private final AttemptResultRepository attemptResultRepository;
     private final ResetRequestRepository resetRequestRepository;
     private final NotificationService notificationService;
@@ -33,46 +32,24 @@ public class AdminService {
         long enabled = userRepository.countByRoleAndEnabledTrue(UserRole.STUDENT);
         long disabled = userRepository.countByRoleAndEnabledFalse(UserRole.STUDENT);
 
-        List<Attempt> all = attemptRepository.findAll();
-        List<Attempt> finishedClassic = all.stream()
-                .filter(a -> a.getStatus() != AttemptStatus.IN_PROGRESS)
-                .toList();
         List<AttemptResult> allUnity = attemptResultRepository.findAll();
         List<AttemptResult> finishedUnity = allUnity.stream()
                 .filter(result -> result.getStatus() != AttemptResultStatus.IN_PROGRESS)
                 .toList();
 
-        long passed = finishedClassic.stream().filter(a -> a.getStatus() == AttemptStatus.PASSED).count()
-                + finishedUnity.stream().filter(result -> result.getStatus() == AttemptResultStatus.APPROVED).count();
-        long failed = finishedClassic.stream().filter(a -> a.getStatus() == AttemptStatus.FAILED || a.getStatus() == AttemptStatus.BLOCKED).count()
-                + finishedUnity.stream().filter(result -> result.getStatus() == AttemptResultStatus.FAILED).count();
-        long inProgress = all.stream().filter(a -> a.getStatus() == AttemptStatus.IN_PROGRESS).count()
-                + allUnity.stream().filter(result -> result.getStatus() == AttemptResultStatus.IN_PROGRESS).count();
-        long blockedStudents = all.stream()
-                .filter(a -> a.getStatus() == AttemptStatus.BLOCKED && !a.isArchived())
-                .map(a -> a.getUser().getId()).distinct().count();
+        long passed = finishedUnity.stream().filter(result -> result.getStatus() == AttemptResultStatus.APPROVED).count();
+        long failed = finishedUnity.stream().filter(result -> result.getStatus() == AttemptResultStatus.FAILED).count();
+        long inProgress = allUnity.stream().filter(result -> result.getStatus() == AttemptResultStatus.IN_PROGRESS).count();
+        long blockedStudents = userRepository.findByRole(UserRole.STUDENT).stream()
+                .filter(this::isBlockedByUnityAttempts)
+                .count();
 
         long finished = passed + failed;
         double approvalRate = finished > 0 ? (passed * 100.0 / finished) : 0;
 
-        double avgC = combinedAverage(
-                finishedClassic.stream().mapToDouble(Attempt::getClinicalScore).sum(),
-                finishedUnity.stream().mapToDouble(AttemptResult::getClinicalScore).sum(),
-                finishedClassic.size(),
-                finishedUnity.size()
-        );
-        double avgE = combinedAverage(
-                finishedClassic.stream().mapToDouble(Attempt::getEthicalScore).sum(),
-                finishedUnity.stream().mapToDouble(AttemptResult::getEthicalScore).sum(),
-                finishedClassic.size(),
-                finishedUnity.size()
-        );
-        double avgN = combinedAverage(
-                finishedClassic.stream().mapToDouble(Attempt::getNormativeScore).sum(),
-                finishedUnity.stream().mapToDouble(AttemptResult::getNormativeScore).sum(),
-                finishedClassic.size(),
-                finishedUnity.size()
-        );
+        double avgC = average(finishedUnity, AttemptResult::getClinicalScore);
+        double avgE = average(finishedUnity, AttemptResult::getEthicalScore);
+        double avgN = average(finishedUnity, AttemptResult::getNormativeScore);
 
         return AdminStatsDto.builder()
                 .totalStudents(totalStudents)
@@ -81,7 +58,7 @@ public class AdminService {
                 .blockedStudents(blockedStudents)
                 .totalAdmins(admins)
                 .casesCreated(caseStudyRepository.count())
-                .totalAttempts(all.size() + allUnity.size())
+                .totalAttempts(allUnity.size())
                 .passedAttempts(passed)
                 .failedAttempts(failed)
                 .inProgressAttempts(inProgress)
@@ -98,21 +75,14 @@ public class AdminService {
     public List<LeaderboardEntryDto> buildLeaderboard() {
         return userRepository.findByRole(UserRole.STUDENT).stream()
                 .map(user -> {
-                    List<Attempt> attempts = attemptRepository.findByUserOrderByStartedAtDesc(user).stream()
-                            .filter(a -> a.getStatus() != AttemptStatus.IN_PROGRESS).toList();
                     List<AttemptResult> unityAttempts = attemptResultRepository.findByStudentIdOrderByCreatedAtDesc(user.getId()).stream()
                             .filter(result -> result.getStatus() != AttemptResultStatus.IN_PROGRESS)
                             .toList();
-                    double best = Math.max(
-                            attempts.stream().mapToDouble(Attempt::getTotalScore).max().orElse(0),
-                            unityAttempts.stream().mapToDouble(AttemptResult::getTotalScore).max().orElse(0)
-                    );
-                    double totalScore = attempts.stream().mapToDouble(Attempt::getTotalScore).sum()
-                            + unityAttempts.stream().mapToDouble(AttemptResult::getTotalScore).sum();
-                    int totalAttempts = attempts.size() + unityAttempts.size();
+                    double best = unityAttempts.stream().mapToDouble(AttemptResult::getTotalScore).max().orElse(0);
+                    double totalScore = unityAttempts.stream().mapToDouble(AttemptResult::getTotalScore).sum();
+                    int totalAttempts = unityAttempts.size();
                     double avg = totalAttempts == 0 ? 0 : totalScore / totalAttempts;
-                    long passed = attempts.stream().filter(a -> a.getStatus() == AttemptStatus.PASSED).count()
-                            + unityAttempts.stream().filter(result -> result.getStatus() == AttemptResultStatus.APPROVED).count();
+                    long passed = unityAttempts.stream().filter(result -> result.getStatus() == AttemptResultStatus.APPROVED).count();
                     return LeaderboardEntryDto.builder()
                             .userId(user.getId())
                             .fullName(user.getFullName())
@@ -145,11 +115,6 @@ public class AdminService {
         request.setApproved(true);
         resetRequestRepository.save(request);
 
-        int existingClassicAttempts = (int) attemptRepository
-                .findByUserAndCaseStudyAndArchivedFalseOrderByAttemptNumberDesc(request.getUser(), request.getCaseStudy())
-                .stream()
-                .filter(a -> a.getStatus() != AttemptStatus.IN_PROGRESS)
-                .count();
         int existingUnityAttempts = (int) attemptResultRepository
                 .findByStudentIdAndCaseIdAndArchivedFalseOrderByCreatedAtDesc(
                         request.getUser().getId(),
@@ -159,12 +124,12 @@ public class AdminService {
                 .filter(result -> result.getStatus() != AttemptResultStatus.IN_PROGRESS)
                 .count();
         User user = request.getUser();
-        user.setMaxAttempts(Math.max(user.getMaxAttempts(), Math.max(existingClassicAttempts, existingUnityAttempts) + 2));
+        user.setMaxAttempts(Math.max(user.getMaxAttempts(), existingUnityAttempts + 2));
         userRepository.save(user);
 
         notificationService.notify(request.getUser(), "Reinicio aprobado",
                 "El profesor aprobó tu solicitud de reinicio para el caso \"" + request.getCaseStudy().getTitle() + "\".",
-                NotificationType.RESET_APPROVED, "/cases/" + request.getCaseStudy().getId());
+                NotificationType.RESET_APPROVED, "/student/game");
 
         return MessageResponse.builder().message("Solicitud aprobada. Se habilitaron dos intentos adicionales sin borrar reportes.").build();
     }
@@ -195,13 +160,23 @@ public class AdminService {
                 .build();
     }
 
-    private double round(double v) {
-        return Math.round(v * 100.0) / 100.0;
+    private boolean isBlockedByUnityAttempts(User user) {
+        return attemptResultRepository.findByStudentIdAndArchivedFalseOrderByCreatedAtDesc(user.getId()).stream()
+                .filter(result -> result.getStatus() != AttemptResultStatus.IN_PROGRESS)
+                .collect(java.util.stream.Collectors.groupingBy(AttemptResult::getCaseId))
+                .values().stream()
+                .anyMatch(results -> {
+                    boolean approved = results.stream().anyMatch(r -> r.getStatus() == AttemptResultStatus.APPROVED);
+                    return !approved && results.size() >= user.getMaxAttempts();
+                });
     }
 
-    private double combinedAverage(double classicSum, double unitySum, int classicCount, int unityCount) {
-        int count = classicCount + unityCount;
-        if (count == 0) return 0;
-        return (classicSum + unitySum) / count;
+    private double average(List<AttemptResult> results, java.util.function.ToDoubleFunction<AttemptResult> mapper) {
+        if (results.isEmpty()) return 0;
+        return results.stream().mapToDouble(mapper).average().orElse(0);
+    }
+
+    private double round(double v) {
+        return Math.round(v * 100.0) / 100.0;
     }
 }

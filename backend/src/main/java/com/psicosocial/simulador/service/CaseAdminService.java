@@ -16,7 +16,7 @@ public class CaseAdminService {
 
     private final CaseStudyRepository caseStudyRepository;
     private final QuestionRepository questionRepository;
-    private final AttemptRepository attemptRepository;
+    private final AttemptResultRepository attemptResultRepository;
 
     @Transactional(readOnly = true)
     public List<CaseAdminDto> listCases(String search) {
@@ -71,7 +71,9 @@ public class CaseAdminService {
                 .complexityStars(c.getComplexityStars())
                 .competencies(c.getCompetencies())
                 .questionCount(c.getQuestions() != null ? c.getQuestions().size() : 0)
-                .attemptsCount(attemptRepository.countByCaseStudy(c))
+                .attemptsCount((int) attemptResultRepository.findByCaseIdOrderByCreatedAtDesc(c.getId()).stream()
+                        .filter(result -> result.getStatus() != AttemptResultStatus.IN_PROGRESS)
+                        .count())
                 .build();
     }
 

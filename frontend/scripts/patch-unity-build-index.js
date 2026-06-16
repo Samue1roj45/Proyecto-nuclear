@@ -37,6 +37,10 @@ const bridgeCode = `
         window.saveUnityResult = function (result) {
           var payload = typeof result === "string" ? JSON.parse(result) : result;
 
+          if (typeof window.updateUnityScores === "function") {
+            window.updateUnityScores(payload);
+          }
+
           if (window.parent && window.parent !== window) {
             window.parent.postMessage({ type: "UNITY_RESULT", payload: payload }, "*");
             return;
@@ -45,6 +49,14 @@ const bridgeCode = `
           console.warn("Mision Psicosocial: resultado Unity generado fuera de Angular; no se guarda para evitar descoordinar usuario e intentos.", payload);
         };
       }
+
+      window.updateUnityScores = function (rawScores) {
+        var payload = typeof rawScores === "string" ? JSON.parse(rawScores) : rawScores;
+
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: "UNITY_SCORE_UPDATE", payload: payload }, "*");
+        }
+      };
 
       function unityFocusCanvas() {
         if (!canvas) return;

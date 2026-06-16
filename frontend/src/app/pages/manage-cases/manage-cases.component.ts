@@ -5,6 +5,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin, map, of, switchMap } from 'rxjs';
 import { ApiService } from '../../services/api.service';
 import { ToastService } from '../../services/toast.service';
+import { ConfirmService } from '../../services/confirm.service';
 import { AiCaseDraftResponse, CaseAdmin, CaseFormRequest, QuestionFormRequest } from '../../models';
 import { GlassSelectComponent } from '../../components/glass-select/glass-select.component';
 
@@ -18,6 +19,7 @@ import { GlassSelectComponent } from '../../components/glass-select/glass-select
 export class ManageCasesComponent implements OnInit {
   private api = inject(ApiService);
   private toast = inject(ToastService);
+  private confirm = inject(ConfirmService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
 
@@ -210,8 +212,14 @@ export class ManageCasesComponent implements OnInit {
     });
   }
 
-  remove(c: CaseAdmin): void {
-    if (!confirm(`¿Eliminar el caso "${c.title}"? Se borrarán sus intentos asociados.`)) return;
+  async remove(c: CaseAdmin): Promise<void> {
+    const ok = await this.confirm.confirm({
+      title: 'Eliminar caso',
+      message: `¿Eliminar el caso "${c.title}"? Se borrarán sus intentos asociados.`,
+      confirmLabel: 'Eliminar',
+      variant: 'danger',
+    });
+    if (!ok) return;
     this.api.deleteCase(c.id).subscribe({
       next: () => {
         this.toast.success('Caso eliminado');
@@ -219,10 +227,6 @@ export class ManageCasesComponent implements OnInit {
       },
       error: (err) => this.toast.error(err.error?.message || 'Error al eliminar'),
     });
-  }
-
-  openSimulator(c: CaseAdmin): void {
-    this.router.navigate(['/cases', c.id]);
   }
 
   onImgError(event: Event): void {

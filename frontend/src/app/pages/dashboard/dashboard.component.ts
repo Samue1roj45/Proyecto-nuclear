@@ -1,10 +1,9 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService } from '../../services/api.service';
 import { AuthService } from '../../services/auth.service';
-import { CaseCard, StudentDashboard } from '../../models';
-import { studentCaseStatusLabel } from '../../utils/status-labels';
+import { AttemptAvailability, StudentDashboard } from '../../models';
 
 @Component({
   selector: 'app-dashboard',
@@ -12,20 +11,27 @@ import { studentCaseStatusLabel } from '../../utils/status-labels';
   imports: [CommonModule],
   templateUrl: './dashboard.component.html',
 })
-export class DashboardComponent implements OnInit {
+export class DashboardComponent implements OnInit, OnDestroy {
   private api = inject(ApiService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private auth = inject(AuthService);
 
+  readonly unityCaseId = 1;
+
   get isAdmin(): boolean {
     return this.auth.isAdmin();
   }
 
+  get userId(): number {
+    return this.auth.currentUser()?.id ?? 1;
+  }
+
   dashboard: StudentDashboard | null = null;
+  unityAvailability: AttemptAvailability | null = null;
   loading = true;
-  message = '';
   errorMessage = '';
+  private availabilityPollTimer: number | null = null;
 
   ngOnInit(): void {
     if (this.isAdmin) {
@@ -35,6 +41,15 @@ export class DashboardComponent implements OnInit {
     this.route.queryParams.subscribe((params) => {
       this.load(params['search']);
     });
+    this.loadUnityAvailability();
+    this.startUnityAvailabilityPoll();
+  }
+
+  ngOnDestroy(): void {
+    if (this.availabilityPollTimer !== null) {
+      window.clearInterval(this.availabilityPollTimer);
+      this.availabilityPollTimer = null;
+    }
   }
 
   load(search?: string): void {
@@ -53,34 +68,25 @@ export class DashboardComponent implements OnInit {
     });
   }
 
-  requestReset(caseItem: CaseCard): void {
-    if (caseItem.resetPending) return;
-    this.api.requestReset(caseItem.id).subscribe({
-      next: (res) => {
-        this.message = res.message;
-        caseItem.resetPending = true;
-      },
-      error: (err) => (this.message = err.error?.message || 'Error al solicitar reinicio'),
-    });
-  }
-
-  openCase(caseItem: CaseCard): void {
-    this.router.navigate(['/cases', caseItem.id]);
-  }
-
   openUnityGame(): void {
+    if (!this.unityAvailability?.canPlay) return;
     this.router.navigate(['/student/game']);
   }
 
-  statusLabel(status: string): string {
-    return studentCaseStatusLabel(status);
+  private loadUnityAvailability(): void {
+    this.api.getAttemptAvailability(this.userId, this.unityCaseId).subscribe({
+      next: (availability) => (this.unityAvailability = availability),
+      error: () => (this.unityAvailability = null),
+    });
   }
 
-  isLost(status: string): boolean {
-    return status === 'FAILED' || status === 'BLOCKED';
-  }
+  private startUnityAvailabilityPoll(): void {
+    if (this.availabilityPollTimer !== null) return;
 
-  lostLabel(status: string): string {
-    return status === 'BLOCKED' ? 'Bloqueado (sin intentos)' : 'No aprobado';
+    this.availabilityPollTimer = window.setInterval(() => {
+      this.api.getAttemptAvailability(this.userId, this.unityCaseId).subscribe({
+        next: (availability) => (this.unityAvailability = availability),
+      });
+    }, 5000);
   }
 }

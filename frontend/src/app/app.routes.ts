@@ -18,10 +18,6 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/dashboard/dashboard.component').then((m) => m.DashboardComponent),
       },
       {
-        path: 'cases/:id',
-        loadComponent: () => import('./pages/case-simulator/case-simulator.component').then((m) => m.CaseSimulatorComponent),
-      },
-      {
         path: 'student/game',
         loadComponent: () => import('./pages/unity-game/unity-game.component').then((m) => m.UnityGameComponent),
       },

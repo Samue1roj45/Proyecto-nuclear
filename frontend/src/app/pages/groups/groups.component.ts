@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { ApiService } from '../../services/api.service';
 import { ToastService } from '../../services/toast.service';
+import { ConfirmService } from '../../services/confirm.service';
 import { CreateGroupRequest, StudentGroup, UserDto } from '../../models';
 import { UserAvatarComponent } from '../../components/user-avatar/user-avatar.component';
 
@@ -16,6 +17,7 @@ import { UserAvatarComponent } from '../../components/user-avatar/user-avatar.co
 export class GroupsComponent implements OnInit {
   private api = inject(ApiService);
   private toast = inject(ToastService);
+  private confirm = inject(ConfirmService);
   private route = inject(ActivatedRoute);
 
   groups: StudentGroup[] = [];
@@ -149,8 +151,14 @@ export class GroupsComponent implements OnInit {
     });
   }
 
-  remove(group: StudentGroup): void {
-    if (!confirm(`¿Eliminar el grupo "${group.name}"?`)) return;
+  async remove(group: StudentGroup): Promise<void> {
+    const ok = await this.confirm.confirm({
+      title: 'Eliminar grupo',
+      message: `¿Eliminar el grupo "${group.name}"?`,
+      confirmLabel: 'Eliminar',
+      variant: 'danger',
+    });
+    if (!ok) return;
     this.api.deleteGroup(group.id).subscribe({
       next: () => {
         this.toast.success('Grupo eliminado');

@@ -5,15 +5,12 @@ import { AuthService } from './auth.service';
 import {
   AdminStats,
   AppNotification,
-  AttemptDetail,
   AttemptAvailability,
   AttemptResult,
   AttemptResultRequest,
-  AttemptSummary,
   AiCaseDraftResponse,
   AiCaseGenerateRequest,
   CaseAdmin,
-  CaseDetail,
   CaseFormRequest,
   CreateGroupRequest,
   CreateUserRequest,
@@ -49,26 +46,6 @@ export class ApiService {
     });
   }
 
-  getCase(id: number) {
-    return this.http.get<CaseDetail>(`${environment.apiUrl}/cases/${id}`, {
-      headers: this.headers(),
-    });
-  }
-
-  startCase(id: number) {
-    return this.http.post<CaseDetail>(`${environment.apiUrl}/cases/${id}/start`, {}, {
-      headers: this.headers(),
-    });
-  }
-
-  submitAnswer(caseId: number, questionId: number, optionId: number) {
-    return this.http.post<CaseDetail>(
-      `${environment.apiUrl}/cases/${caseId}/answer`,
-      { questionId, optionId },
-      { headers: this.headers() }
-    );
-  }
-
   requestReset(caseId: number) {
     return this.http.post<{ message: string }>(
       `${environment.apiUrl}/cases/${caseId}/reset-request`,
@@ -85,18 +62,6 @@ export class ApiService {
     return this.http.get<ReportsSummary>(`${environment.apiUrl}/reports`, {
       headers: this.headers(),
       params,
-    });
-  }
-
-  getAttemptDetail(id: number) {
-    return this.http.get<AttemptSummary>(`${environment.apiUrl}/reports/attempts/${id}`, {
-      headers: this.headers(),
-    });
-  }
-
-  getAttemptFullDetail(id: number) {
-    return this.http.get<AttemptDetail>(`${environment.apiUrl}/reports/attempts/${id}/full`, {
-      headers: this.headers(),
     });
   }
 

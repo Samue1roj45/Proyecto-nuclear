@@ -25,9 +25,9 @@
       </div>
     </div>
 
-    <div *ngIf="!availability.canPlay" class="glass-card rounded-xl p-10 text-center border border-error/30">
+    <div *ngIf="!availability.canPlay && !launched" class="glass-card rounded-xl p-10 text-center border border-error/30">
       <span class="material-symbols-outlined text-5xl text-error mb-3">lock</span>
-      <h3 class="text-2xl font-manrope font-semibold mb-2">Ya usaste los 2 intentos disponibles para este caso.</h3>
+      <h3 class="text-2xl font-manrope font-semibold mb-2">Ya usaste los {{ availability.maxAttempts }} intentos disponibles para este caso.</h3>
       <p class="text-on-surface-variant mb-6">Solicita al profesor reiniciar tus intentos si necesitas volver a jugar.</p>
       <a routerLink="/dashboard" class="neon-btn bg-primary text-on-primary px-8 py-3 rounded-lg inline-flex items-center gap-2">
         Volver al panel
@@ -50,19 +50,81 @@
       <div class="flex items-center justify-between px-5 py-3 border-b border-outline-variant">
         <div>
           <h3 class="font-manrope font-semibold">Simulador Unity</h3>
-          <p class="text-xs text-on-surface-variant">Haz clic dentro del juego para enfocar el teclado.</p>
+          <p class="text-xs text-on-surface-variant" *ngIf="!resultSaved">
+            Haz clic dentro del juego para enfocar el teclado. Responde con 1, 2, 3 o 4 para ver el puntaje en vivo.
+          </p>
+          <p class="text-xs text-on-surface-variant" *ngIf="resultSaved">
+            Intento finalizado. Revisa tu porcentaje en el panel lateral antes de cerrar.
+          </p>
         </div>
-        <button (click)="launched = false; loadState()" class="px-4 py-2 rounded-lg bg-surface-container-high text-sm">
+        <button (click)="closeSimulator()" class="px-4 py-2 rounded-lg bg-surface-container-high text-sm">
           Cerrar
         </button>
       </div>
-      <iframe
-        [src]="unityUrl"
-        (load)="onUnityLoaded($event)"
-        allow="fullscreen; gamepad"
-        class="w-full h-[720px] bg-white border-0"
-        title="Unity WebGL Misión Psicosocial">
-      </iframe>
+      <div class="unity-simulator-layout">
+        <div class="unity-frame-wrap">
+          <div *ngIf="unityBlocked" class="unity-block-overlay">
+            <span class="material-symbols-outlined unity-block-overlay__icon">lock</span>
+            <h4 class="unity-block-overlay__title">Intentos agotados</h4>
+            <p class="unity-block-overlay__text">
+              Ya no puedes jugar más intentos. Revisa tu puntaje en el panel de la derecha.
+            </p>
+            <p class="unity-block-overlay__hint">Solicita al profesor reiniciar tus intentos si necesitas volver a practicar.</p>
+          </div>
+          <iframe
+            [src]="unityUrl"
+            (load)="onUnityLoaded($event)"
+            allow="fullscreen; gamepad"
+            class="unity-simulator-frame w-full bg-white border-0"
+            title="Unity WebGL Misión Psicosocial">
+          </iframe>
+        </div>
+
+        <aside class="live-score-panel attempt-detail rounded-none border-l border-outline-variant p-5 space-y-4">
+          <div class="text-center pb-2 border-b border-outline-variant/60">
+            <p class="text-xs uppercase tracking-wider text-on-surface-variant">
+              {{ resultSaved || unityBlocked ? 'Puntaje final' : 'Puntaje en vivo' }}
+            </p>
+            <p class="attempt-score-total text-4xl font-manrope font-bold mt-1">{{ liveTotalScore }}%</p>
+          </div>
+
+          <div class="score-glass-card score-glass-clinical rounded-xl p-4 flex flex-col items-center text-center">
+            <div class="relative w-20 h-20 mb-3">
+              <svg class="w-full h-full -rotate-90" viewBox="0 0 100 100">
+                <circle class="ring-track" cx="50" cy="50" fill="transparent" r="40" stroke-width="10"/>
+                <circle class="ring-fill progress-ring" cx="50" cy="50" fill="transparent" r="40" stroke-linecap="round" stroke-width="10"
+                        [style.stroke-dasharray]="'251.2'" [style.stroke-dashoffset]="ringOffset(liveClinicalScore)"/>
+              </svg>
+              <div class="score-value absolute inset-0 flex items-center justify-center text-sm">{{ liveClinicalScore }}%</div>
+            </div>
+            <span class="score-label text-xs uppercase font-bold">Clínico</span>
+          </div>
+
+          <div class="score-glass-card score-glass-ethical rounded-xl p-4 flex flex-col items-center text-center">
+            <div class="relative w-20 h-20 mb-3">
+              <svg class="w-full h-full -rotate-90" viewBox="0 0 100 100">
+                <circle class="ring-track" cx="50" cy="50" fill="transparent" r="40" stroke-width="10"/>
+                <circle class="ring-fill progress-ring" cx="50" cy="50" fill="transparent" r="40" stroke-linecap="round" stroke-width="10"
+                        [style.stroke-dasharray]="'251.2'" [style.stroke-dashoffset]="ringOffset(liveEthicalScore)"/>
+              </svg>
+              <div class="score-value absolute inset-0 flex items-center justify-center text-sm">{{ liveEthicalScore }}%</div>
+            </div>
+            <span class="score-label text-xs uppercase font-bold">Ético</span>
+          </div>
+
+          <div class="score-glass-card score-glass-normative rounded-xl p-4 flex flex-col items-center text-center">
+            <div class="relative w-20 h-20 mb-3">
+              <svg class="w-full h-full -rotate-90" viewBox="0 0 100 100">
+                <circle class="ring-track" cx="50" cy="50" fill="transparent" r="40" stroke-width="10"/>
+                <circle class="ring-fill progress-ring" cx="50" cy="50" fill="transparent" r="40" stroke-linecap="round" stroke-width="10"
+                        [style.stroke-dasharray]="'251.2'" [style.stroke-dashoffset]="ringOffset(liveNormativeScore)"/>
+              </svg>
+              <div class="score-value absolute inset-0 flex items-center justify-center text-sm">{{ liveNormativeScore }}%</div>
+            </div>
+            <span class="score-label text-xs uppercase font-bold">Normativo</span>
+          </div>
+        </aside>
+      </div>
     </div>
 
     <div class="glass-card rounded-xl p-6" *ngIf="results.length > 0">

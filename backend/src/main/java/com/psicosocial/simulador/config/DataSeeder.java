@@ -16,7 +16,6 @@ public class DataSeeder implements CommandLineRunner {
 
     private final UserRepository userRepository;
     private final CaseStudyRepository caseStudyRepository;
-    private final AttemptRepository attemptRepository;
     private final NotificationRepository notificationRepository;
     private final ResetRequestRepository resetRequestRepository;
     private final PasswordEncoder passwordEncoder;
@@ -133,32 +132,6 @@ public class DataSeeder implements CommandLineRunner {
                     .enabled(enabled)
                     .build());
 
-            int attemptsToCreate = (idx % 3) + 1;
-            for (int n = 1; n <= attemptsToCreate; n++) {
-                double clinical = 30 + (idx * 7 + n * 11) % 65;
-                double ethical = 40 + (idx * 5 + n * 9) % 55;
-                double normative = 25 + (idx * 9 + n * 7) % 70;
-                double total = Math.round(((clinical + ethical + normative) / 3.0) * 100.0) / 100.0;
-                AttemptStatus status;
-                if (total >= 60) status = AttemptStatus.PASSED;
-                else if (n >= 3) status = AttemptStatus.BLOCKED;
-                else status = AttemptStatus.FAILED;
-
-                attemptRepository.save(Attempt.builder()
-                        .user(u)
-                        .caseStudy(case1)
-                        .attemptNumber(n)
-                        .status(status)
-                        .totalScore(total)
-                        .clinicalScore(clinical)
-                        .ethicalScore(ethical)
-                        .normativeScore(normative)
-                        .currentQuestionIndex(3)
-                        .startedAt(LocalDateTime.now().minusDays(idx + 1L).minusHours(n))
-                        .completedAt(LocalDateTime.now().minusDays(idx + 1L).minusHours(n).plusMinutes(35))
-                        .build());
-            }
-
             if (idx == 1) {
                 resetRequestRepository.save(ResetRequest.builder().user(u).caseStudy(case1).build());
                 notificationRepository.save(Notification.builder()
@@ -177,14 +150,14 @@ public class DataSeeder implements CommandLineRunner {
                 .title("Caso bloqueado")
                 .message("Agotaste tus intentos en \"" + case1.getTitle() + "\". Solicita un reinicio al profesor.")
                 .type(NotificationType.WARNING)
-                .link("/cases/" + case1.getId())
+                .link("/student/game")
                 .read(false)
                 .build());
 
         notificationRepository.save(Notification.builder()
                 .user(student)
                 .title("Bienvenido a Misión Psicosocial")
-                .message("Recorre el caso, responde con criterio clínico y consulta tus reportes.")
+                .message("Entra al simulador 3D, completa el caso y consulta tus reportes.")
                 .type(NotificationType.INFO)
                 .link("/dashboard")
                 .read(true)

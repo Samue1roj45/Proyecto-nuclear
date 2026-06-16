@@ -1,0 +1,26 @@
+{
+  "caseId": 1,
+  "questions": [
+    {
+      "options": [
+        { "category": "CLINICAL", "correct": false },
+        { "category": "CLINICAL", "correct": true },
+        { "category": "NORMATIVE", "correct": false }
+      ]
+    },
+    {
+      "options": [
+        { "category": "ETHICAL", "correct": true },
+        { "category": "CLINICAL", "correct": false },
+        { "category": "ETHICAL", "correct": false }
+      ]
+    },
+    {
+      "options": [
+        { "category": "NORMATIVE", "correct": true },
+        { "category": "NORMATIVE", "correct": false },
+        { "category": "ETHICAL", "correct": false }
+      ]
+    }
+  ]
+}

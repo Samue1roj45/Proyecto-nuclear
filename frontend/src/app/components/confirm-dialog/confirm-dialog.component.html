@@ -1,0 +1,32 @@
+<div
+  *ngIf="confirm.dialog() as dialog"
+  class="confirm-overlay fixed inset-0 z-[110] flex items-center justify-center px-4"
+  (click)="confirm.cancel()"
+>
+  <div
+    class="confirm-dialog glass-mirror animate-confirm-in"
+    [class.confirm-dialog--warning]="dialog.variant === 'warning'"
+    [class.confirm-dialog--danger]="dialog.variant === 'danger'"
+    [class.confirm-dialog--info]="dialog.variant === 'info'"
+    role="alertdialog"
+    aria-modal="true"
+    [attr.aria-labelledby]="'confirm-title'"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="confirm-dialog__header">
+      <span class="material-symbols-outlined confirm-dialog__icon">{{ iconForVariant(dialog.variant || 'warning') }}</span>
+      <h2 id="confirm-title" class="confirm-dialog__title">{{ dialog.title }}</h2>
+    </div>
+
+    <p class="confirm-dialog__message">{{ dialog.message }}</p>
+
+    <div class="confirm-dialog__actions">
+      <button type="button" class="confirm-dialog__btn confirm-dialog__btn--cancel" (click)="confirm.cancel()">
+        {{ dialog.cancelLabel }}
+      </button>
+      <button type="button" class="confirm-dialog__btn confirm-dialog__btn--confirm" (click)="confirm.accept()">
+        {{ dialog.confirmLabel }}
+      </button>
+    </div>
+  </div>
+</div>

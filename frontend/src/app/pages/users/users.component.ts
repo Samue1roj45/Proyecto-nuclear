@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../services/api.service';
 import { ToastService } from '../../services/toast.service';
+import { ConfirmService } from '../../services/confirm.service';
 import { CreateUserRequest, UserDto } from '../../models';
 import { GlassSelectComponent } from '../../components/glass-select/glass-select.component';
 import { UserAvatarComponent } from '../../components/user-avatar/user-avatar.component';
@@ -19,6 +20,7 @@ export class UsersComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private toast = inject(ToastService);
+  private confirm = inject(ConfirmService);
 
   users: UserDto[] = [];
   loading = true;
@@ -141,11 +143,16 @@ export class UsersComponent implements OnInit {
     });
   }
 
-  resetAttempts(u: UserDto): void {
-    const msg =
-      `¿Reiniciar TODOS los intentos de ${u.fullName} en todos los casos?\n\n` +
-      'También se aprobarán las solicitudes de reinicio pendientes de este estudiante.';
-    if (!confirm(msg)) return;
+  async resetAttempts(u: UserDto): Promise<void> {
+    const ok = await this.confirm.confirm({
+      title: 'Reiniciar intentos',
+      message:
+        `¿Reiniciar TODOS los intentos de ${u.fullName} en todos los casos?\n\n` +
+        'También se aprobarán las solicitudes de reinicio pendientes de este estudiante.',
+      confirmLabel: 'Reiniciar',
+      variant: 'warning',
+    });
+    if (!ok) return;
     this.api.resetUserAttempts(u.id).subscribe({
       next: () => {
         this.toast.success('Todos los intentos reiniciados para ' + u.fullName);
@@ -166,8 +173,14 @@ export class UsersComponent implements OnInit {
     });
   }
 
-  remove(u: UserDto): void {
-    if (!confirm(`¿Eliminar a ${u.fullName}? Esta acción no se puede deshacer.`)) return;
+  async remove(u: UserDto): Promise<void> {
+    const ok = await this.confirm.confirm({
+      title: 'Eliminar usuario',
+      message: `¿Eliminar a ${u.fullName}? Esta acción no se puede deshacer.`,
+      confirmLabel: 'Eliminar',
+      variant: 'danger',
+    });
+    if (!ok) return;
     this.api.deleteUser(u.id).subscribe({
       next: () => {
         this.toast.success('Usuario eliminado');
